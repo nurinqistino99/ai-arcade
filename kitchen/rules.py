@@ -69,6 +69,14 @@ def word_pattern(word):
     return re.compile(rf"\b{re.escape(word)}(s|es)?\b")
 
 
+def left_out_pattern(words):
+    """Matches a note that says the food is NOT in the dish: "no X", "without X or Y", "free of X", "X-free".
+    Only the allergen words straight after "no"/"without"/"free of"/"free from" (or before "-free") count."""
+    one = "(?:" + "|".join(re.escape(word) + "(?:s|es)?" for word in sorted(words, key=len, reverse=True)) + ")"
+    several = rf"{one}(?:\s*(?:,|or|and|nor)\s*{one})*"
+    return re.compile(rf"\b(?:no|without|free of|free from)\s+{several}\b|\b{one}(?:-|\s)free\b")
+
+
 def unsafe(text, allergies):
     lowered = str(text).lower()
     found = []
@@ -76,6 +84,7 @@ def unsafe(text, allergies):
         checked = lowered
         for phrase in NOT_THIS_ALLERGEN.get(allergy, []):
             checked = checked.replace(phrase, " ")
+        checked = left_out_pattern(ALLERGENS[allergy]).sub(" ", checked)
         if any(word_pattern(word).search(checked) for word in ALLERGENS[allergy]):
             found.append(allergy)
     return found

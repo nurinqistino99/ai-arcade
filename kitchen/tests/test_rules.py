@@ -117,3 +117,30 @@ def test_unknown_allergy_is_refused():
     with pytest.raises(rules.BadOrder):
         rules.clean_allergies(["peanut", "kryptonite"])
     assert rules.clean_allergies([" Shellfish ", "peanut", "peanut"]) == ["shellfish", "peanut"]
+
+
+# --- "not in it" phrases: a chef's safety note is not the food itself ---
+
+@pytest.mark.parametrize("text", [
+    "Shellfish-Free Egg Fried Rice", "a shellfish free dish", "made with no shrimp or crab",
+    "cooked without prawns", "this dish is free of shellfish", "free from oyster sauce",
+    "Note: no belacan, because of the allergy.",
+])
+def test_a_note_that_says_the_allergen_is_left_out_is_not_flagged(text):
+    assert rules.unsafe(text, ["shellfish"]) == []
+
+
+@pytest.mark.parametrize("text", [
+    "no shrimp in the rice, but add prawns on top",
+    "without peeling the prawns, fry them whole",
+    "shellfish-free sauce, then 1 tsp belacan",
+    "add no more than 1 tsp shrimp paste",
+])
+def test_a_real_allergen_next_to_a_note_is_still_flagged(text):
+    assert rules.unsafe(text, ["shellfish"]) == ["shellfish"]
+
+
+def test_not_in_it_phrases_work_for_every_allergy():
+    assert rules.unsafe("dairy-free, no butter, without cheese", ["dairy"]) == []
+    assert rules.unsafe("egg-free batter", ["egg"]) == []
+    assert rules.unsafe("peanut-free satay sauce", ["peanut"]) == []

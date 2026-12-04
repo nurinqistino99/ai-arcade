@@ -107,7 +107,8 @@ def cook(ingredients, allergies, servings, feedback):
                    f"Write a recipe for {servings} servings using only these ingredients, plus {BASICS}:\n"
                    f"<ingredients>\n{listed(ingredients)}\n</ingredients>\n"
                    f"The guest is allergic to: {', '.join(allergies) or 'nothing'}. Never use those foods or "
-                   f"anything made from them.{redo}\nGive each ingredient with its amount, and short steps.",
+                   f"anything made from them, and do not mention them at all, not even to say they are left "
+                   f"out.{redo}\nGive each ingredient with its amount, and short steps.",
                    Recipe)
     checking = task(nutritionist, "Review the chef's recipe. Estimate calories per serving and give one "
                                   "healthy tip.", Nutrition, context=[cooking])
