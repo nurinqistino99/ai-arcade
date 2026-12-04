@@ -11,6 +11,8 @@ FAKE_ANSWERS = {
                   "Add the rice and soy sauce and stir-fry for 3 minutes.", "Serve hot."],
     }),
     "quiz": json.dumps({"choice": 0, "reason": "I remember this one from school."}),
+    # The practice judge of the eval harness (evals/graders.py rubric): it checks the plumbing, not quality.
+    "evals": json.dumps({"pass": True, "reason": "The practice judge passes every reply."}),
 }
 
 FAKE_ROLES = {

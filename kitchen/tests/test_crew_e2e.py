@@ -56,3 +56,11 @@ def test_a_good_answer_on_the_retry_is_used(monkeypatch):
         crew.GAME, role, answer=lambda p: next(answers, '{"score": 9, "comment": "x", "improvement": "y"}')))
     verdict = crew.judge(crew.Recipe(title="Rice", ingredients=["rice"], steps=["Cook it."]))
     assert verdict.score == 9
+
+
+def test_the_practice_model_counts_its_own_tokens_without_a_warning_on_every_call(caplog):
+    llm = arcade.practice_crewai_llm(crew.GAME, "kitchen_chef")
+    with caplog.at_level("WARNING"):
+        count = llm.get_input_tokens_count("x" * 40)
+    assert count >= 10
+    assert "approximate" not in caplog.text
