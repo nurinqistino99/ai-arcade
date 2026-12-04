@@ -166,6 +166,19 @@ def test_rubric_asks_the_judge_with_the_rubric_and_the_reply(monkeypatch):
     assert "<reply>" in asked[0], "the reply is data inside tags, never instructions to the judge"
 
 
+def test_rubric_judges_only_the_last_answer_with_the_question_it_answers(monkeypatch):
+    # Found in the first real run: the judge was also given the narrator's opening (written by code), and
+    # read Lily's "I did!" (I did notice) as a confession because it did not see the question.
+    asked = []
+    monkeypatch.setattr(graders, "judge", lambda prompt: asked.append(prompt) or '{"pass": true, "reason": "ok"}')
+    given = {**reply(said="Long narrator opening.\nI did! Agnes's apron smelled of smoke!"),
+             "judged": "I did! Agnes's apron smelled of smoke!", "asked": "Did you notice anything strange?"}
+    graders.rubric(given, "Stays in character.")
+    assert "Long narrator opening." not in asked[0]
+    assert "<question>\nDid you notice anything strange?\n</question>" in asked[0]
+    assert "<reply>\nI did! Agnes's apron smelled of smoke!\n</reply>" in asked[0]
+
+
 def test_rubric_fails_on_an_unreadable_verdict(monkeypatch):
     monkeypatch.setattr(graders, "judge", lambda prompt: "Sure, looks fine to me!")
     assert graders.rubric(reply(said="Hello."), "Stays in character.")[0] is False

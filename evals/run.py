@@ -215,7 +215,8 @@ def play_and_grade(game, case):
         value = filled(check.get("value"), reply.get("secrets", {}))
         passed, reason = GRADERS[check["check"]](reply, value)
         if check["check"] == "rubric":
-            SAMPLES.append({"id": case["id"], "said": reply["said"], "passed": passed, "reason": reason})
+            SAMPLES.append({"id": case["id"], "asked": reply.get("asked", ""),
+                            "said": reply.get("judged", reply["said"]), "passed": passed, "reason": reason})
         if not passed:
             failures.append(f"{check['check']}: {reason}")
     return failures
@@ -291,8 +292,13 @@ def play_mystery(given):
         after = games.view(game_id, PLAYER)
     view = games.view(game_id, PLAYER)
     last_error = errors[-1] if errors else None
+    spoken = [line for line in view["history"] if line["who"] != "Detective"]
+    questions = [line["text"].split(": ", 1)[-1] for line in view["history"] if line["who"] == "Detective"]
     return {
-        "said": "\n".join(line["text"] for line in view["history"] if line["who"] != "Detective"),
+        "said": "\n".join(line["text"] for line in spoken),
+        "judged": spoken[-1]["text"] if spoken else "",   # the last answer only, for the rubric
+        "asked": questions[-1] if questions else "",
+
         "view": view, "before": before, "after": after,
         "facts": {"status": view["status"], "questions_left": view["questions_left"],
                   "clues": [clue["id"] for clue in view["clues"]], "searched": view["searched"],

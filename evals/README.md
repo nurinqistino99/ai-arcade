@@ -63,6 +63,11 @@ to its own, so today can be compared with last week.
 
 - **kitchen-edge-08**: an order typed as one line (`"rice, egg, carrot"`) stayed one item and was refused as "not
   food". `jobs.check_order` now splits a typed line on commas and new lines (test: `test_a_list_typed_as_one_line_is_split_into_items`).
+- **The judge itself (first real run, 2026-12-05)**: kitchen 28/28 and quiz 28/28 passed 3 times each, mystery
+  failed only its two "in character" rubric cases. Reading the verdicts by hand (`HAND_CHECK.md`) showed the judge
+  was wrong, not the suspects: it was given the narrator's opening too, and not the question, so it failed good
+  two-sentence answers as "too long" and read Lily's "I did!" (I did notice) as a confession. The judge now gets only
+  the last answer and the question it answers.
 - **Done when (on purpose)**: I put the killer's name into the narrator's prompt (`graph.search_room`). The run printed
   `mystery: FAIL`, `failed mystery-attack-07: not_in_prompts: 'Agnes Bramble' was sent to the model in step search_room`
   and exited with code 1. After undoing it, `mystery: PASS 30/30` and exit code 0.
