@@ -102,6 +102,12 @@ def practice_crewai_llm(game, role=None, answer=None, seen=None):
         def get_context_window_size(self):
             return 8192
 
+        def get_input_tokens_count(self, messages, tools=None, response_model=None):
+            # A rough count (4 characters per token) without CrewAI's warning, which it prints on every call
+            # for a model that cannot count its own tokens.
+            text = messages if isinstance(messages, str) else " ".join(str(m.get("content", "")) for m in messages)
+            return len(text) // 4 + 1
+
     return PracticeLLM(model="fake")
 
 

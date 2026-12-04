@@ -75,6 +75,12 @@ def test_a_bad_order_is_refused_before_a_job_starts(kitchen):
         jobs.start("AR-ONE", {**ORDER, "servings": 50})
 
 
+def test_a_list_typed_as_one_line_is_split_into_items():
+    # Found by the eval harness (kitchen-edge-08): "rice, egg, carrot" used to stay one item and be refused.
+    order = jobs.check_order({**ORDER, "ingredients": "rice, egg\ncarrot"})
+    assert order["ingredients"] == ["rice", "egg", "carrot"]
+
+
 def test_another_player_cannot_see_my_job(kitchen):
     job = jobs.start("AR-ONE", ORDER)
     with pytest.raises(jobs.JobError) as refused:

@@ -1,3 +1,4 @@
+import re
 import threading
 import time
 import uuid
@@ -36,7 +37,7 @@ class Job:
 def check_order(order):
     items = order.get("ingredients") or []
     if isinstance(items, str):
-        items = [items]
+        items = re.split(r"[,\n]", items)  # a list typed on one line: "rice, egg, carrot"
     if len(items) > MAX_ITEMS:
         raise JobError(f"Type at most {MAX_ITEMS} items.")
     servings = order.get("servings", 2)
