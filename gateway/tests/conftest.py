@@ -9,14 +9,19 @@ os.environ.pop("LLM_API_KEY", None)
 os.environ["JWT_SECRET"] = "test-only-secret-" + "x" * 40
 os.environ["REDIS_URL"] = "redis://127.0.0.1:1/0"
 os.environ["TRUSTED_PROXIES"] = ""
+os.environ["INTERNAL_SECRET"] = "test-internal-secret-" + "g" * 20
 
 import fakeredis
 import pytest
 from fastapi.testclient import TestClient
 
+import httpx
+
 import db
 import limits
 import mailer
+import proxy
+from fake_games import make_game
 
 PASSWORD = "Correct-Horse-42"
 SIGN_UP = {"email": "nurin@example.com", "username": "nurin", "password": PASSWORD, "password_again": PASSWORD}
@@ -72,3 +77,22 @@ def signed_in(client):
     response = client.post("/auth/login", json={"email": SIGN_UP["email"], "password": PASSWORD})
     assert response.status_code == 200
     return client
+
+
+@pytest.fixture(autouse=True)
+def games(monkeypatch):
+    """Every game runs in-process. A test can stop one: games.stopped.add("kitchen")."""
+    apps = {name: make_game(name) for name in proxy.SERVICES}
+
+    class Games:
+        stopped = set()
+
+    def make_client(game):
+        if game in Games.stopped:
+            return httpx.AsyncClient(base_url="http://127.0.0.1:1", timeout=proxy.TIMEOUT_SECONDS)
+        transport = httpx.ASGITransport(app=apps[game])
+        return httpx.AsyncClient(transport=transport, base_url="http://game", timeout=proxy.TIMEOUT_SECONDS)
+
+    Games.stopped = set()
+    monkeypatch.setattr(proxy, "make_client", make_client)
+    return Games

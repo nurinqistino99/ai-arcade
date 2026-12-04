@@ -65,3 +65,15 @@ Leak exercise (`tests/test_leak_exercise.py`): DONE: a contestant run in the wri
 Reused from google_SupportDesk/agent.py: `LlmAgent(output_schema, output_key, include_contents="none")`, `Workflow(edges=...)` with START, LiteLlm, the `root_agent` folder for `adk web`. New: the parallel panel with JoinNode, the key stripped in code, the server clock, a different temperature per agent.
 Model agnostic: `arcade.adk_model(game, role)` builds a LiteLlm from .env. Each role (quiz_writer, quiz_fact_checker, quiz_host, quiz_rookie, quiz_professor, quiz_joker) can have its own `MODEL_<ROLE>`, and now also its own `PROVIDER_<ROLE>`, `API_KEY_<ROLE>` and `BASE_URL_<ROLE>`; empty means the default. Model names go to the recorder (for the cost report) and never to the page.
 Tests: `quiz/tests`, 65 passed (rules, engine, routes, real ADK with the practice model, the leak exercise, the model switch).
+
+## Phase 7: The gateway joins everything (code drafted with Claude)
+
+Think first: TODO (me): my own answers to the five questions (why only the gateway, why the player ID comes from the cookie, why limits run first, why an allowed list, what a player sees when one game is off).
+How it works: the browser knows one address, the gateway. Each game has one route (`/games/mystery/...`, `/games/kitchen/...`, `/games/quiz/...`). Every call goes: sign-in check (`current_player`, 401 before any game code) -> limits (`action` per minute, `new_game` per hour when starting a game, and the daily model budget for every POST) -> `proxy.forward`.
+`proxy.py`: `ALLOWED_PATHS` lists every path a player may reach; `allowed()` turns each into a pattern (`{id}` = letters, digits, _ or -, at most 64) and anything else is 404 and never reaches the game (so `/docs`, `/health` and `../` tricks are blocked). `forward()` sends only the body plus two headers: `x-player-id` (my Game ID from the signed cookie, never from the page) and `x-internal-secret`. Cookies, other headers and query strings are not passed on. Bodies over 16 KB get 413.
+One error shape: a game's own `{code, message}` error is passed on; a crash inside a game becomes 502 "Something went wrong inside the game" with no internal detail; a game that is off is 503 "not running"; a slow one is 504 after `TIMEOUT_SECONDS`. Game answers are sent with `Cache-Control: no-store`. The mystery's word-by-word answer streams through the gateway.
+`GET /health/games` says which games are up, so the page can say "this game is not running".
+Something I learned: making an httpx client takes about a second on Windows (it loads the certificates), so the gateway makes one client per game and reuses it; before that every game call was a second slower and the 2-second health check failed at random.
+Done when: a direct call to a game without the secret gets 403 (test and checked for real), and with the kitchen stopped the mystery and the quiz still work (test and checked for real with all four services running).
+Run everything: `powershell -ExecutionPolicy Bypass -File scripts\start_all.ps1` (Docker Desktop must be running).
+Tests: `gateway/tests`, 134 passed.

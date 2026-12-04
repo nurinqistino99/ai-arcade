@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -11,12 +12,13 @@ import accounts
 import config
 import db
 import limits
+import proxy
 import security
 from limits import client_ip
 from security import current_player
 
 FORGOT_REPLY = "If that email has an account, a link is on its way."
-CODES = {400: "bad_request", 401: "unauthorized", 403: "forbidden", 404: "not_found", 405: "not_allowed",
+CODES = {400: "bad_request", 401: "unauthorized", 403: "forbidden", 404: "not_found", 405: "not_allowed", 413: "too_large",
          409: "conflict", 422: "bad_request", 429: "too_many_requests", 502: "game_error",
          503: "game_unavailable", 504: "game_timeout"}
 
@@ -25,6 +27,7 @@ CODES = {400: "bad_request", 401: "unauthorized", 403: "forbidden", 404: "not_fo
 async def lifespan(app):
     db.Base.metadata.create_all(db.engine)
     yield
+    await proxy.close_all()
 
 
 app = FastAPI(title="AI Arcade gateway", lifespan=lifespan)
@@ -186,9 +189,38 @@ def delete_account(body: Confirm, response: Response, user=Depends(current_playe
     return {"message": "Your account and its data have been deleted."}
 
 
-@app.api_route("/games/{game}/{path:path}", methods=["GET", "POST"])
-def game(game: str, path: str, user=Depends(current_player)):
+def check_game_limits(game, path, method, user):
     limits.take("action", user.id)
-    if game not in config.GAMES:
-        raise HTTPException(404, "There is no game with that name.")
-    raise HTTPException(503, "This game is not running yet.")
+    if method == "POST":
+        if path == proxy.NEW_GAME_PATHS[game]:
+            limits.take("new_game", user.id)
+        limits.take_daily_model_action(user.id)
+
+
+async def play(game, path, request, user):
+    """Sign-in has already run (current_player). Then the limits, then the call goes on to the game."""
+    await run_in_threadpool(check_game_limits, game, path, request.method, user)
+    body = await request.body()
+    if len(body) > proxy.MAX_BODY_BYTES:
+        raise HTTPException(413, "That is too much text.")
+    return await proxy.forward(game, path, request.method, user.game_id, body)
+
+
+@app.api_route("/games/mystery/{path:path}", methods=["GET", "POST"])
+async def mystery(path: str, request: Request, user=Depends(current_player)):
+    return await play("mystery", path, request, user)
+
+
+@app.api_route("/games/kitchen/{path:path}", methods=["GET", "POST"])
+async def kitchen(path: str, request: Request, user=Depends(current_player)):
+    return await play("kitchen", path, request, user)
+
+
+@app.api_route("/games/quiz/{path:path}", methods=["GET", "POST"])
+async def quiz(path: str, request: Request, user=Depends(current_player)):
+    return await play("quiz", path, request, user)
+
+
+@app.get("/health/games")
+async def games_health():
+    return await proxy.health()

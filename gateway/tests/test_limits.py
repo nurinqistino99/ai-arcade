@@ -90,8 +90,8 @@ def test_forgot_password_is_limited(client, clock, outbox):
 def test_game_actions_are_limited_by_player(signed_in, clock):
     size = config.LIMITS["action"][0]
     for _ in range(size):
-        assert signed_in.post("/games/quiz/games", json={}).status_code != 429
-    blocked = signed_in.post("/games/quiz/games", json={})
+        assert signed_in.get("/games/quiz/topics").status_code != 429
+    blocked = signed_in.get("/games/quiz/topics")
     assert blocked.status_code == 429 and "Retry-After" in blocked.headers
 
 
