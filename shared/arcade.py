@@ -47,6 +47,39 @@ def langchain_model(game, role=None, timeout=30):
                            base_url=s["LLM_BASE_URL"] or None, timeout=timeout)
 
 
+def crewai_llm(game, role=None, temperature=None, timeout=60):
+    if is_fake():
+        return practice_crewai_llm(game, role)
+    from crewai import LLM
+    s = llm_settings()
+    return LLM(model=model_name(role), provider=s["LLM_PROVIDER"], api_key=s["LLM_API_KEY"] or None,
+               base_url=s["LLM_BASE_URL"] or None, temperature=temperature, timeout=timeout)
+
+
+def practice_crewai_llm(game, role=None, answer=None, seen=None):
+    from crewai import BaseLLM
+    from fake_model import fake_reply
+    reply = answer or (lambda prompt: fake_reply(game, role, prompt))
+
+    class PracticeLLM(BaseLLM):
+        def call(self, messages, *args, **kwargs):
+            prompt = messages if isinstance(messages, str) else "\n".join(str(m.get("content", "")) for m in messages)
+            if seen is not None:
+                seen.append(prompt)
+            return "Thought: I now know the final answer\nFinal Answer: " + reply(prompt)
+
+        def supports_function_calling(self):
+            return False
+
+        def supports_stop_words(self):
+            return False
+
+        def get_context_window_size(self):
+            return 8192
+
+    return PracticeLLM(model="fake")
+
+
 def from_gateway(x_internal_secret: str = Header(default=""), x_player_id: str = Header(default="")):
     if not hmac.compare_digest(x_internal_secret.encode(), setting("INTERNAL_SECRET").encode()) or not x_player_id:
         raise HTTPException(403, "Only the gateway may call this.")
