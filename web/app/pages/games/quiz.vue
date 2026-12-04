@@ -63,6 +63,7 @@ onMounted(load)
 
       <div v-if="game.status === 'finished'" class="glass p-5" role="status">
         <h2 class="font-display text-2xl font-bold">Game over!</h2>
+        <p v-if="game.stopped" class="text-yellow-300">This game used its model budget and ended early, so it does not count on the leaderboard.</p>
         <p>Winner{{ game.result!.winners.length > 1 ? 's' : '' }}: {{ game.result!.winners.map(scoreName).join(', ') }} with {{ game.result!.points }} points.</p>
         <div class="flex gap-3 mt-3">
           <button class="btn" @click="leave">Play again</button>

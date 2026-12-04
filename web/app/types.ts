@@ -38,7 +38,7 @@ export interface Round {
   host: string; yours: number | null; picks: Pick[]
 }
 export interface QuizGame {
-  id: string; topic: string; round: number; rounds_total: number; status: 'playing' | 'finished'
+  id: string; topic: string; round: number; rounds_total: number; status: 'playing' | 'finished'; stopped: boolean
   current: { question: string; options: string[] } | null; seconds_left: number | null; answered: boolean
   scores: Record<string, number>; names: Record<string, string>; rounds: Round[]
   result: { winners: string[]; points: number } | null; report: Report | null

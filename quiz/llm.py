@@ -1,3 +1,4 @@
+import guard
 from arcade import adk_model, model_name
 
 GAME = "quiz"
@@ -8,7 +9,7 @@ def role_for(name):
 
 
 def get_model(name):
-    return adk_model(GAME, role_for(name))
+    return adk_model(GAME, role_for(name), timeout=guard.MODEL_TIMEOUT_SECONDS)
 
 
 def name_for(name):

@@ -1,7 +1,16 @@
+import os
+import threading
 import time
+from contextlib import contextmanager
+
+# CrewAI's own telemetry and its "View trace?" cloud offer are switched off: the kitchen never sends
+# order data to CrewAI's servers, and a running order never stops to wait for an answer on the console.
+os.environ.setdefault("CREWAI_DISABLE_TELEMETRY", "true")
+os.environ.setdefault("CREWAI_TRACING_ENABLED", "false")
 
 from crewai import Agent, Crew, Process, Task
 
+import guard
 from arcade import crewai_llm, model_name
 from models import Nutrition, PantryReport, Recipe, Verdict
 from recorder import record
@@ -13,6 +22,40 @@ BASICS = "water, salt, pepper and cooking oil"
 
 class BadAnswer(Exception):
     pass
+
+
+class OverBudget(Exception):
+    """This order has used its steps or tokens (guard.within_budget). It is not retried: the order fails."""
+
+
+# Which order is calling the model right now. The counts live in that order's own state (model_steps, tokens),
+# so they stay with the order even when CrewAI runs its steps on different threads.
+_current = threading.local()
+
+
+class Counter:
+    """Used when there is no order (a single step run on its own): a budget of its own that starts at zero."""
+    model_steps = 0
+    tokens = 0
+
+
+@contextmanager
+def metered(order_state):
+    """Every model call inside this block counts against this order's budget."""
+    _current.state = order_state
+    try:
+        yield
+    finally:
+        _current.state = None
+
+
+def counter():
+    return getattr(_current, "state", None) or Counter()
+
+
+def spent():
+    state = counter()
+    return state.model_steps, state.tokens
 
 
 def make_llm(model_role):
@@ -31,24 +74,23 @@ def task(worker, description, shape, context=None):
                 **extra)
 
 
-def as_json(raw):
-    text = str(raw or "")
-    start, end = text.find("{"), text.rfind("}")
-    if start < 0 or end < start:
-        raise ValueError("the answer has no JSON object")
-    return text[start:end + 1]
-
-
 def answer_of(job, shape):
+    """Every answer is checked by the harness. An unreadable one raises ValueError, so run() tries once more."""
     output = job.output
-    if output is not None and isinstance(output.pydantic, shape):
-        return output.pydantic
-    return shape.model_validate_json(as_json(output.raw if output else ""))
+    reply = "" if output is None else output.pydantic if output.pydantic is not None else output.raw
+    answer = guard.validate(reply, shape, GAME)
+    if answer is None:
+        raise ValueError(f"the answer is not a valid {shape.__name__}")
+    return answer
 
 
 def run(tasks, shapes, tries=2, step="crew", model_role=None):
     problem = None
+    budget = counter()
     for attempt in range(tries):
+        if not guard.within_budget(budget.model_steps, budget.tokens):
+            raise OverBudget(f"{step}: this order has used its model budget")
+        budget.model_steps += 1
         started = time.time()
         try:
             result = Crew(agents=[t.agent for t in tasks], tasks=tasks, process=Process.sequential,
@@ -59,6 +101,7 @@ def run(tasks, shapes, tries=2, step="crew", model_role=None):
             record(GAME, step, started, 0, 0, model_name(model_role), outcome="bad_shape", retries=attempt)
             continue
         usage = result.token_usage
+        budget.tokens += usage.prompt_tokens + usage.completion_tokens
         record(GAME, step, started, usage.prompt_tokens, usage.completion_tokens, model_name(model_role),
                retries=attempt)
         return answers

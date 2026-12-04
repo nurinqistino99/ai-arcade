@@ -2,6 +2,7 @@ import threading
 import time
 import uuid
 
+import guard
 import rules
 import team
 
@@ -35,10 +36,12 @@ class Game:
         self.asked_at = None
         self.answers = {}
         self.twice = set()
+        self.tokens = 0  # model tokens this game has used (the harness budget)
+        self.stopped = False  # True if the budget ran out: the game ends early and is not ranked
         self.lock = threading.Lock()
 
     def finished(self):
-        return self.round >= rules.ROUNDS and self.current is None
+        return (self.round >= rules.ROUNDS or self.stopped) and self.current is None
 
     def write_question(self):
         for _ in range(rules.QUESTION_TRIES):
@@ -56,12 +59,19 @@ class Game:
                 raise rules.BadMove("Finish this round first.")
             if self.finished():
                 raise rules.BadMove("The game is over.")
-            question = rules.shuffled(self.write_question())
-            public = {"question": question.question, "options": list(question.options)}
+            if not guard.within_budget(self.round, self.tokens):
+                self.stopped = True  # no model call: the game ends here, the scoreboard stays as it is
+                return self.view()
+            team.start_meter()
             try:
-                self.panel = team.ask_panel(public)
-            except team.BadAnswer:
-                raise ModelDown("The quiz panel is not answering right now. Please try again.")
+                question = rules.shuffled(self.write_question())
+                public = {"question": question.question, "options": list(question.options)}
+                try:
+                    self.panel = team.ask_panel(public)
+                except team.BadAnswer:
+                    raise ModelDown("The quiz panel is not answering right now. Please try again.")
+            finally:
+                self.tokens += team.spent_tokens()  # tokens count even when the round could not start
             self.key = question.correct
             self.current = public
             self.asked.append(question.question)
@@ -129,6 +139,7 @@ class Game:
             "round": self.round,
             "rounds_total": rules.ROUNDS,
             "status": "finished" if self.finished() else "playing",
+            "stopped": self.stopped,
             "current": self.current,
             "seconds_left": seconds_left,
             "answered": bool(self.players) and self.players[0] in self.answers,
@@ -141,7 +152,7 @@ class Game:
 
     def report(self):
         """What the gateway records on the leaderboard: the player's points, once all rounds are played."""
-        if not self.finished() or not self.players:
+        if not self.finished() or self.stopped or not self.players:
             return None
         return {"game_ref": self.id, "outcome": "finished", "points": self.scores[self.players[0]],
                 "effort": self.round}

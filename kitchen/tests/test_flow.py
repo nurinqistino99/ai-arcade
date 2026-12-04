@@ -31,6 +31,15 @@ def test_the_inspector_keeps_only_items_the_player_really_listed(kitchen, monkey
     assert state.usable == ["rice", "carrot"]
 
 
+def test_the_inspector_copying_list_bullets_still_counts(kitchen, monkeypatch):
+    # Seen with the real model: it sometimes answers "- rice" because the items were sent as a "- " list.
+    monkeypatch.setattr(crew, "inspect_pantry",
+                        lambda items: PantryReport(usable=["- rice", "* Egg", "1. spinach", " Carrot. "]))
+    state = flow.run_order(["rice", "egg", "spinach", "carrot"], [])
+    assert state.usable == ["rice", "egg", "spinach", "carrot"]
+    assert state.rejected == []
+
+
 def test_items_the_inspector_rejects_are_not_cooked(kitchen, monkeypatch):
     monkeypatch.setattr(crew, "inspect_pantry", lambda items: PantryReport(usable=["rice"], rejected=["a shoe"]))
     state = flow.run_order(["rice", "a shoe"], [])

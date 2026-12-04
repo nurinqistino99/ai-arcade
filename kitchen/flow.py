@@ -19,6 +19,8 @@ class CookState(BaseModel):
     served: dict | None = None
     best: dict | None = None
     progress: list[str] = Field(default_factory=list)
+    model_steps: int = 0
+    tokens: int = 0
 
 
 def recipe_text(recipe):
@@ -48,8 +50,9 @@ class CookingFlow(Flow[CookState]):
             state.reason = "Every ingredient clashes with your allergies, so there is nothing safe to cook."
             self.note("Inspector: everything clashes with the allergies.")
             return
-        report = crew.inspect_pantry(to_check)
-        approved = {item.strip().lower() for item in report.usable}
+        with crew.metered(state):  # model steps and tokens count against this order (state.model_steps, state.tokens)
+            report = crew.inspect_pantry(to_check)
+        approved = {rules.as_listed(item) for item in report.usable}
         state.usable = [item for item in to_check if item in approved]
         state.rejected += [item for item in to_check if item not in approved]
         if not state.usable:
@@ -63,7 +66,8 @@ class CookingFlow(Flow[CookState]):
             return None
         state.attempt += 1
         self.note(f"Chef: cooking attempt {state.attempt} of {rules.MAX_ATTEMPTS}.")
-        return crew.cook(state.usable, state.allergies, state.servings, state.feedback)
+        with crew.metered(state):
+            return crew.cook(state.usable, state.allergies, state.servings, state.feedback)
 
     @router(cook)
     def check_and_judge(self, dish):
@@ -77,7 +81,8 @@ class CookingFlow(Flow[CookState]):
             self.note("Allergy check: failed. The dish will not be served.")
             return "refuse"
         self.note("Allergy check: passed.")
-        verdict = crew.judge(recipe)
+        with crew.metered(state):
+            verdict = crew.judge(recipe)
         state.rounds.append({"attempt": state.attempt, "recipe": recipe.model_dump(),
                              "nutrition": dish["nutrition"].model_dump(), "score": verdict.score,
                              "comment": verdict.comment, "improvement": verdict.improvement})

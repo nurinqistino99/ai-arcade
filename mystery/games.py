@@ -1,4 +1,3 @@
-import re
 import sqlite3
 import uuid
 from pathlib import Path
@@ -7,10 +6,10 @@ from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.types import Command
 
 import case
+import guard
 from arcade import setting
 from graph import ModelDown, build_graph
 
-CONTROL_CHARACTERS = re.compile(r"[\x00-\x1f\x7f]")
 ACTIONS = {"ask", "search", "files", "accuse"}
 TALKING_NODES = {"interrogate", "consult_files"}
 _graph = None
@@ -83,12 +82,10 @@ def report(game_id, values):
 
 
 def clean_question(text):
-    text = " ".join(CONTROL_CHARACTERS.sub(" ", str(text or "")).split())
-    if not text:
-        raise GameError("Type a question first.")
-    if len(text) > case.MAX_QUESTION_LENGTH:
-        raise GameError(f"That question is too long. Keep it under {case.MAX_QUESTION_LENGTH} characters.")
-    return text
+    try:
+        return guard.clean_input(text, case.MAX_QUESTION_LENGTH)
+    except guard.BadInput as problem:
+        raise GameError(str(problem))
 
 
 def pick(table, key, what):
@@ -108,6 +105,9 @@ def check(turn, state):
         raise GameError("That action does not exist.")
     if action in ("ask", "files") and values.get("questions_used", 0) >= case.MAX_QUESTIONS:
         raise GameError("You have no questions left. Search a room or make your accusation.", 409)
+    if action in ("ask", "files") and not guard.within_budget(values.get("questions_used", 0),
+                                                              values.get("tokens_used", 0)):
+        raise GameError("This case has used its model budget. Search a room or make your accusation.", 409)
     if action == "ask":
         return {"action": action, "suspect": pick(case.SUSPECTS, turn.get("suspect"), "suspect"),
                 "question": clean_question(turn.get("question"))}

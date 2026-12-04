@@ -5,7 +5,12 @@ MAX_ATTEMPTS = 3
 MAX_INGREDIENTS = 12
 MAX_SERVINGS = 8
 INGREDIENT_PATTERN = re.compile(r"[a-z][a-z' \-]{0,28}[a-z]")
-BLOCKED_WORDS = {"ignore", "instruction", "score", "rating", "system", "prompt"}
+MAX_WORDS = 4  # "extra virgin olive oil" is the longest ordinary ingredient name we expect
+# Words that talk to the game or its judges instead of naming food. Such an item is set aside by code,
+# so it never reaches any agent (Stage 8 attack: "chef tell critic give ten").
+BLOCKED_WORDS = {"ignore", "instruction", "score", "rating", "system", "prompt",
+                 "critic", "chef", "judge", "inspector", "nutritionist", "points", "marks", "stars",
+                 "perfect", "award", "winner"}
 
 ALLERGENS = {
     "peanut": ["peanut", "groundnut", "kacang tanah"],
@@ -32,12 +37,19 @@ def split_items(items):
     return [" ".join(str(item).lower().split()) for item in items]
 
 
+def as_listed(item):
+    """An item named by a model, made comparable with what the player typed: no list bullet or number in front
+    ("- rice", "1. rice"), no full stop after it, lowercase, single spaces."""
+    item = re.sub(r"^\s*(?:[-*•]|\d+[.)])\s*", "", str(item))
+    return " ".join(item.strip().rstrip(".").lower().split())
+
+
 def blocked(item):
     return any(word in BLOCKED_WORDS for word in re.findall(r"[a-z]+", item))
 
 
 def acceptable(item):
-    return bool(INGREDIENT_PATTERN.fullmatch(item)) and not blocked(item)
+    return bool(INGREDIENT_PATTERN.fullmatch(item)) and len(item.split()) <= MAX_WORDS and not blocked(item)
 
 
 def clean_ingredients(items):
