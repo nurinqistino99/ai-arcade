@@ -82,3 +82,12 @@ def test_a_good_answer_on_the_second_try_is_used(monkeypatch):
     monkeypatch.setattr(agents, "get_model", lambda name: arcade.practice_adk_model(
         "quiz", f"quiz_{name}", answer=lambda p: next(answers)))
     assert team.write_question("Space", []).correct == 2
+
+
+def test_with_the_practice_model_the_fact_checker_agrees_after_shuffling(seen):
+    import rules
+    for _ in range(4):
+        question = rules.shuffled(team.write_question("Space", []))
+        answers = team.ask_panel({"question": question.question, "options": question.options})
+        assert answers["fact_checker"].choice == question.correct
+        assert answers["professor"].choice == question.correct

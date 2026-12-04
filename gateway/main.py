@@ -13,6 +13,7 @@ import config
 import db
 import limits
 import proxy
+import results
 import security
 from limits import client_ip
 from security import current_player
@@ -185,6 +186,7 @@ def delete_account(body: Confirm, response: Response, user=Depends(current_playe
                    session: Session = Depends(db.get_db)):
     user = session.merge(user)
     accounts.delete_account(session, user, body.password)
+    results.forget_cache()  # the player leaves every board now, not after the cache runs out
     security.clear_session_cookies(response)
     return {"message": "Your account and its data have been deleted."}
 
@@ -203,7 +205,18 @@ async def play(game, path, request, user):
     body = await request.body()
     if len(body) > proxy.MAX_BODY_BYTES:
         raise HTTPException(413, "That is too much text.")
-    return await proxy.forward(game, path, request.method, user.game_id, body)
+
+    async def on_report(report):
+        await run_in_threadpool(save_report, game, path, user.id, report)
+
+    return await proxy.forward(game, path, request.method, user.game_id, body, on_report)
+
+
+def save_report(game, path, user_id, report):
+    clean = results.check_report(game, path, report)
+    if clean:
+        with db.SessionLocal() as session:
+            results.record_result(session, user_id, game, **clean)
 
 
 @app.api_route("/games/mystery/{path:path}", methods=["GET", "POST"])
@@ -219,6 +232,13 @@ async def kitchen(path: str, request: Request, user=Depends(current_player)):
 @app.api_route("/games/quiz/{path:path}", methods=["GET", "POST"])
 async def quiz(path: str, request: Request, user=Depends(current_player)):
     return await play("quiz", path, request, user)
+
+
+@app.get("/leaderboard/{game}")
+def leaderboard(game: str, user=Depends(current_player), session: Session = Depends(db.get_db)):
+    if game not in results.GAMES:
+        raise HTTPException(404, "There is no game with that name.")
+    return results.board(session, game, user.id)
 
 
 @app.get("/health/games")

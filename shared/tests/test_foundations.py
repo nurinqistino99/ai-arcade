@@ -177,3 +177,11 @@ def test_practice_question_writer_does_not_repeat_listed_questions():
     second = json.loads(fake_model.fake_reply("quiz", "quiz_writer", f"Already asked:\n- {first['question']}"))
     assert first["question"] != second["question"]
     assert len(first["options"]) == 4 and first["correct"] == 0
+
+
+def test_practice_panel_knows_its_own_questions_after_shuffling():
+    prompt = "Question: How many legs does a spider have?\nOptions:\n0) Six\n1) Ten\n2) Eight\n3) Four"
+    assert json.loads(fake_model.fake_reply("quiz", "quiz_fact_checker", prompt))["choice"] == 2
+    assert json.loads(fake_model.fake_reply("quiz", "quiz_professor", prompt))["choice"] == 2
+    assert json.loads(fake_model.fake_reply("quiz", "quiz_rookie", prompt))["choice"] == 0
+    assert json.loads(fake_model.fake_reply("quiz", "quiz_joker", prompt))["choice"] == 3

@@ -77,3 +77,12 @@ Something I learned: making an httpx client takes about a second on Windows (it 
 Done when: a direct call to a game without the secret gets 403 (test and checked for real), and with the kitchen stopped the mystery and the quiz still work (test and checked for real with all four services running).
 Run everything: `powershell -ExecutionPolicy Bypass -File scripts\start_all.ps1` (Docker Desktop must be running).
 Tests: `gateway/tests`, 134 passed.
+
+## Phase 8: Leaderboards (my answers and ranking rules, code drafted with Claude)
+
+Think first (my own answers): the page runs in my browser, so anyone could send `{"points": 9999}`; only the game service knows what happened, so the gateway takes the result from the game's own answer and the page has no route that accepts a score. The same "finished" message can arrive twice (retry, double click, refresh), so `game_ref` is unique and each game counts once. The board shows username and Game ID only, because email is personal data (PDPA: show only what the purpose needs). Deleting an account removes the player's results from every board.
+How it works: when a game is over, the game service adds a `report` (game_ref, outcome, points, effort) to its answer. The gateway's `proxy.forward` reads it from the game's answer (never from the page's request), `results.check_report` checks it (an outcome this game can have, whole numbers in range, and game_ref must be the game ID in the path), and `record_result` saves it; a second copy breaks the unique `game_ref` and is ignored. `board()` ranks with my rules in SQL, adds the rank, and shows "you" even outside the top 10. Boards are cached 30 seconds; a new result or a deleted account clears the cache straight away. The `Result` rows have a foreign key with ON DELETE CASCADE, so deleting an account deletes them.
+My ranking rules and what points/effort mean are in README.md.
+Practice mode: the practice fact checker used to always pick option 0, so after shuffling most practice rounds were "disputed". The practice panel now knows the answers to its own six practice questions (fact checker and professor right, rookie first option, joker last). Only the fake model changed.
+Checked for real with all four services: one game of each through the gateway, and each result appeared on its own board.
+Tests: gateway 154 passed on SQLite and on PostgreSQL (a separate `arcade_test` database, so the tests never wipe my real data); the brief's four tests are in `gateway/tests/test_results.py`. Game reports: mystery 51, kitchen 86, quiz 67.

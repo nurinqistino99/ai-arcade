@@ -60,3 +60,19 @@ def test_no_response_contains_the_solution(client):
     texts.append(client.post(f"/games/{gid}/confirm", json={"sure": True}, headers=GATEWAY).text)
     for text in texts:
         assert '"killer"' not in text and "solution" not in text
+
+
+def test_a_finished_game_reports_its_result_for_the_leaderboard(client):
+    gid = client.post("/games", headers=GATEWAY).json()["id"]
+    assert client.get(f"/games/{gid}", headers=GATEWAY).json()["report"] is None, "no report while playing"
+    client.post(f"/games/{gid}/ask", json={"suspect": "s4", "question": "Hi?"}, headers=GATEWAY)
+    client.post(f"/games/{gid}/accuse", json={"suspect": "s2", "weapon": "w1"}, headers=GATEWAY)
+    done = client.post(f"/games/{gid}/confirm", json={"sure": True}, headers=GATEWAY).json()
+    assert done["report"] == {"game_ref": gid, "outcome": "won", "points": 1, "effort": 1}
+
+
+def test_a_lost_game_reports_no_points(client):
+    gid = client.post("/games", headers=GATEWAY).json()["id"]
+    client.post(f"/games/{gid}/accuse", json={"suspect": "s1", "weapon": "w2"}, headers=GATEWAY)
+    done = client.post(f"/games/{gid}/confirm", json={"sure": True}, headers=GATEWAY).json()
+    assert done["report"] == {"game_ref": gid, "outcome": "lost", "points": 0, "effort": 0}
