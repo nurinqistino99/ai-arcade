@@ -1,6 +1,7 @@
 """A pretend game service for the gateway tests. It uses the real from_gateway check, and echoes back
 what it received so a test can see exactly what the gateway forwarded."""
 import asyncio
+import json
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
@@ -33,6 +34,11 @@ def make_game(name):
                 for word in ("I ", "was ", "in ", "the ", "library."):
                     yield word
             return StreamingResponse(words(), media_type="text/plain")
+        raw = await request.body()
+        said = json.loads(raw).get("game_says") if raw.startswith(b"{") else None
+        if said is not None:
+            # The test plays the game service here: this is what a real game puts in its finished view.
+            return {"id": path.split("/")[1] if "/" in path else path, "status": "finished", "report": said}
         return {"game": name, "path": path, "method": request.method, "player": player,
                 "body": (await request.body()).decode(), "headers": dict(request.headers),
                 "query": str(request.url.query)}

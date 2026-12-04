@@ -116,7 +116,16 @@ def view(job_id, player):
         "dish": state.served if job.status == "served" else None,
         "best": state.best if job.status == "refused" else None,
         "message": message(job, state),
+        "report": report(job, state),
     }
+
+
+def report(job, state):
+    """What the gateway records on the leaderboard: the critic's score for a served dish, and the redos."""
+    if job.status not in ("served", "refused"):
+        return None
+    points = state.served["score"] if job.status == "served" else 0
+    return {"game_ref": job.id, "outcome": job.status, "points": points, "effort": max(0, state.attempt - 1)}
 
 
 def wait(job_id, timeout=30):

@@ -136,7 +136,15 @@ class Game:
             "names": dict(rules.CONTESTANT_NAMES),
             "rounds": list(self.rounds),
             "result": self.result() if self.finished() else None,
+            "report": self.report(),
         }
+
+    def report(self):
+        """What the gateway records on the leaderboard: the player's points, once all rounds are played."""
+        if not self.finished() or not self.players:
+            return None
+        return {"game_ref": self.id, "outcome": "finished", "points": self.scores[self.players[0]],
+                "effort": self.round}
 
 
 def new_game(player, topic):

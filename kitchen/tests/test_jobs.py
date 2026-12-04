@@ -94,3 +94,35 @@ def test_a_refused_dish_shows_the_best_attempt_without_serving_it(monkeypatch):
     assert view["status"] == "refused" and view["dish"] is None
     assert view["best"]["score"] == 5
     assert view["message"].startswith("Not served this time")
+
+
+def test_a_served_dish_reports_the_critic_score_and_redos(monkeypatch):
+    from conftest import Kitchen
+    fake = Kitchen(scores=(5, 8))
+    monkeypatch.setattr(crew, "inspect_pantry", fake.inspect)
+    monkeypatch.setattr(crew, "cook", lambda *a: fake.cook(*a))
+    monkeypatch.setattr(crew, "judge", fake.judge)
+    job = jobs.start("AR-ONE", ORDER)
+    assert job["report"] is None, "no report while cooking"
+    jobs.wait(job["id"])
+    view = jobs.view(job["id"], "AR-ONE")
+    assert view["report"] == {"game_ref": job["id"], "outcome": "served", "points": 8, "effort": 1}
+
+
+def test_a_refused_dish_reports_no_points(monkeypatch):
+    from conftest import Kitchen
+    fake = Kitchen(scores=(3, 5, 4))
+    monkeypatch.setattr(crew, "inspect_pantry", fake.inspect)
+    monkeypatch.setattr(crew, "cook", lambda *a: fake.cook(*a))
+    monkeypatch.setattr(crew, "judge", fake.judge)
+    job = jobs.start("AR-ONE", ORDER)
+    jobs.wait(job["id"])
+    assert jobs.view(job["id"], "AR-ONE")["report"] == {"game_ref": job["id"], "outcome": "refused", "points": 0,
+                                                         "effort": 2}
+
+
+def test_a_failed_job_reports_nothing(kitchen, monkeypatch):
+    monkeypatch.setattr(crew, "cook", lambda *a: (_ for _ in ()).throw(TimeoutError("slow")))
+    job = jobs.start("AR-ONE", ORDER)
+    jobs.wait(job["id"])
+    assert jobs.view(job["id"], "AR-ONE")["report"] is None, "a kitchen problem is not the player's loss"

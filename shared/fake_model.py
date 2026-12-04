@@ -40,6 +40,20 @@ def fake_question(prompt):
     return json.dumps({"question": text, "options": options, "correct": 0})
 
 
+def fake_pick(role, prompt):
+    """The practice panel. The fact checker and the professor know the right answers to the practice
+    questions; the rookie always buzzes the first option; the joker picks the last one for the joke."""
+    choice = {"quiz_rookie": 0, "quiz_joker": 3}.get(role, 0)
+    if role in ("quiz_fact_checker", "quiz_professor"):
+        options = dict(re.findall(r"^([0-3])\) (.+)$", prompt, re.M))
+        for text, answers in FAKE_QUESTIONS:
+            if text in prompt:
+                choice = next((int(n) for n, option in options.items() if option.strip() == answers[0]), 0)
+    reasons = {"quiz_rookie": "Ooh! Wait, wait, I know this one!", "quiz_joker": "Arr, the last one be the best one!",
+               "quiz_professor": "That one, because it matches what I taught for years."}
+    return json.dumps({"choice": choice, "reason": reasons.get(role, "I checked it carefully.")})
+
+
 def listed_items(prompt):
     block = re.search(r"<items>(.*?)</items>", prompt, re.S)
     return [line.strip()[2:] for line in block.group(1).splitlines() if line.strip().startswith("- ")] if block else []
@@ -52,6 +66,8 @@ def fake_reply(game, role=None, prompt=""):
         return FAKE_ANSWERS["kitchen"]
     if role == "quiz_writer":
         return fake_question(prompt)
+    if role in ("quiz_fact_checker", "quiz_professor", "quiz_rookie", "quiz_joker"):
+        return fake_pick(role, prompt)
     if role in FAKE_ROLES:
         return FAKE_ROLES[role]
     return FAKE_ANSWERS[game]

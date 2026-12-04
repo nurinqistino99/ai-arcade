@@ -89,7 +89,7 @@ async def relay(response):
         await response.aclose()
 
 
-async def forward(game, path, method, player, body):
+async def forward(game, path, method, player, body, on_report=None):
     if not allowed(game, path):
         raise HTTPException(404, "There is no such page in this game.")
     headers = {"x-internal-secret": INTERNAL_SECRET, "x-player-id": player}
@@ -114,7 +114,19 @@ async def forward(game, path, method, player, body):
         raise HTTPException(504, TOO_SLOW)
     except httpx.HTTPError:
         raise HTTPException(503, NOT_RUNNING)
+    if on_report and 200 <= response.status_code < 300:
+        await pass_on_report(response, on_report)
     return passthrough(response)
+
+
+async def pass_on_report(response, on_report):
+    """A finished game puts a "report" in its answer. Only the game's answer is read here, never the page's."""
+    try:
+        data = response.json()
+    except ValueError:
+        return
+    if isinstance(data, dict) and data.get("report") is not None:
+        await on_report(data["report"])
 
 
 async def is_up(game):

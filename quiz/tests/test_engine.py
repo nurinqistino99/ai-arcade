@@ -178,3 +178,14 @@ def test_if_the_panel_fails_the_round_is_not_used_up(panel, clock, monkeypatch):
         game.next_round()
     view = game.view()
     assert view["round"] == 0 and view["current"] is None
+
+
+def test_a_finished_game_reports_the_players_points(panel, clock):
+    game = engine.Game("Space", [PLAYER])
+    for number in range(rules.ROUNDS):
+        assert game.view()["report"] is None, "no report before the end"
+        view = game.next_round()
+        right = right_choice(view)
+        game.answer(PLAYER, right if number < 2 else (right + 1) % 4)
+        done = game.finish_round()
+    assert done["report"] == {"game_ref": game.id, "outcome": "finished", "points": 20, "effort": rules.ROUNDS}

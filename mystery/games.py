@@ -70,7 +70,16 @@ def public_view(game_id, state):
         "questions_left": max(0, case.MAX_QUESTIONS - values.get("questions_used", 0)),
         "pending": pending(state),
         "accused": values.get("accused"),
+        "report": report(game_id, values),
     }
+
+
+def report(game_id, values):
+    """What the gateway records on the leaderboard once the case is closed: solved or not, and questions used."""
+    if values["status"] not in ("won", "lost"):
+        return None
+    return {"game_ref": game_id, "outcome": values["status"], "points": 1 if values["status"] == "won" else 0,
+            "effort": values.get("questions_used", 0)}
 
 
 def clean_question(text):
