@@ -4,7 +4,14 @@ import os
 from dotenv import load_dotenv
 from fastapi import Header, HTTPException
 
-load_dotenv()
+
+def load_settings(path=None):
+    # "utf-8-sig" also reads a file that a Windows editor saved with an invisible BOM mark at the start;
+    # without it the first line's name would not match and that setting would be missed.
+    load_dotenv(path, encoding="utf-8-sig")
+
+
+load_settings()
 
 DEFAULTS = {"LLM_PROVIDER": "fake", "LLM_MODEL": "fake", "LLM_API_KEY": "", "LLM_BASE_URL": ""}
 

@@ -185,3 +185,12 @@ def test_practice_panel_knows_its_own_questions_after_shuffling():
     assert json.loads(fake_model.fake_reply("quiz", "quiz_professor", prompt))["choice"] == 2
     assert json.loads(fake_model.fake_reply("quiz", "quiz_rookie", prompt))["choice"] == 0
     assert json.loads(fake_model.fake_reply("quiz", "quiz_joker", prompt))["choice"] == 3
+
+
+def test_settings_file_saved_with_a_hidden_bom_mark_still_works(tmp_path, monkeypatch):
+    # Some Windows editors put an invisible BOM at the start of the file. The first line must still be read.
+    monkeypatch.delenv("ARCADE_BOM_TEST", raising=False)
+    env_file = tmp_path / "settings.env"
+    env_file.write_bytes(b"\xef\xbb\xbfARCADE_BOM_TEST=openai\nOTHER=1\n")
+    arcade.load_settings(env_file)
+    assert arcade.setting("ARCADE_BOM_TEST") == "openai"
