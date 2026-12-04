@@ -18,7 +18,26 @@ FAKE_ROLES = {
                                         "tip": "Add a handful of spinach for extra iron."}),
     "kitchen_critic": json.dumps({"score": 8, "comment": "Bright, simple and well balanced.",
                                   "improvement": "A squeeze of lime at the end would lift it."}),
+    "quiz_host": json.dumps({"line": "Welcome back to Quiz Showdown! Fingers on buzzers!"}),
 }
+
+FAKE_QUESTIONS = [
+    ("Which planet is known as the Red Planet?", ["Mars", "Venus", "Jupiter", "Mercury"]),
+    ("How many legs does a spider have?", ["Eight", "Six", "Ten", "Four"]),
+    ("What do bees make?", ["Honey", "Milk", "Silk", "Wax paper"]),
+    ("Which gas do plants take in from the air?", ["Carbon dioxide", "Oxygen", "Helium", "Neon"]),
+    ("What is frozen water called?", ["Ice", "Steam", "Fog", "Sand"]),
+    ("How many days are in a week?", ["Seven", "Five", "Six", "Eight"]),
+]
+
+
+def fake_question(prompt):
+    """The practice question writer: the first question not already listed in the prompt. Option 0 is right."""
+    for text, options in FAKE_QUESTIONS:
+        if text not in prompt:
+            return json.dumps({"question": text, "options": options, "correct": 0})
+    text, options = FAKE_QUESTIONS[0]
+    return json.dumps({"question": text, "options": options, "correct": 0})
 
 
 def listed_items(prompt):
@@ -31,6 +50,8 @@ def fake_reply(game, role=None, prompt=""):
         return json.dumps({"usable": listed_items(prompt), "rejected": []})
     if role == "kitchen_chef":
         return FAKE_ANSWERS["kitchen"]
+    if role == "quiz_writer":
+        return fake_question(prompt)
     if role in FAKE_ROLES:
         return FAKE_ROLES[role]
     return FAKE_ANSWERS[game]

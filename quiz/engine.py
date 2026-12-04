@@ -1,0 +1,158 @@
+import threading
+import time
+import uuid
+
+import rules
+import team
+
+clock = time.monotonic
+CONTESTANTS = list(rules.CONTESTANT_NAMES)
+
+_lock = threading.Lock()
+GAMES = {}
+
+
+class ModelDown(Exception):
+    pass
+
+
+class NotFound(Exception):
+    pass
+
+
+class Game:
+    def __init__(self, topic, players):
+        self.id = uuid.uuid4().hex
+        self.topic = rules.clean_topic(topic)
+        self.players = list(players)
+        self.scores = {name: 0 for name in self.players + CONTESTANTS}
+        self.round = 0
+        self.asked = []
+        self.rounds = []
+        self.current = None
+        self.key = None
+        self.panel = None
+        self.asked_at = None
+        self.answers = {}
+        self.twice = set()
+        self.lock = threading.Lock()
+
+    def finished(self):
+        return self.round >= rules.ROUNDS and self.current is None
+
+    def write_question(self):
+        for _ in range(rules.QUESTION_TRIES):
+            try:
+                question = team.write_question(self.topic, self.asked)
+            except (team.BadAnswer, ValueError):
+                continue
+            if question.question not in self.asked:
+                return question
+        raise ModelDown("The quiz writer is not answering right now. Please try again.")
+
+    def next_round(self):
+        with self.lock:
+            if self.current is not None:
+                raise rules.BadMove("Finish this round first.")
+            if self.finished():
+                raise rules.BadMove("The game is over.")
+            question = rules.shuffled(self.write_question())
+            public = {"question": question.question, "options": list(question.options)}
+            try:
+                self.panel = team.ask_panel(public)
+            except team.BadAnswer:
+                raise ModelDown("The quiz panel is not answering right now. Please try again.")
+            self.key = question.correct
+            self.current = public
+            self.asked.append(question.question)
+            self.answers, self.twice = {}, set()
+            self.round += 1
+            self.asked_at = clock()
+            return self.view()
+
+    def answer(self, player, choice):
+        with self.lock:
+            if player not in self.players:
+                raise rules.BadMove("You are not a player in this game.")
+            if self.current is None:
+                raise rules.BadMove("There is no question to answer.")
+            if type(choice) is not int or not 0 <= choice <= 3:
+                raise rules.BadMove("Pick option 0, 1, 2 or 3.")
+            if player in self.answers:
+                self.twice.add(player)
+                raise rules.BadMove("You answered twice, so this round scores nothing for you.")
+            if not rules.in_time(self.asked_at, clock()):
+                self.answers[player] = None
+                raise rules.BadMove("Too late: the time was up, so this answer scores 0.")
+            self.answers[player] = choice
+            return self.view()
+
+    def time_is_up(self):
+        return not rules.in_time(self.asked_at, clock())
+
+    def finish_round(self):
+        with self.lock:
+            if self.current is None:
+                raise rules.BadMove("There is no round to finish.")
+            if not self.time_is_up() and any(p not in self.answers for p in self.players):
+                raise rules.BadMove("The round is still running.")
+            choices = {p: (None if p in self.twice else self.answers.get(p)) for p in self.players}
+            choices.update({name: self.panel[name].choice for name in CONTESTANTS})
+            disputed = self.panel["fact_checker"].choice != self.key
+            if not disputed:
+                self.scores = rules.score(self.scores, self.key, choices)
+            self.rounds.append({
+                "round": self.round,
+                "question": self.current["question"],
+                "options": self.current["options"],
+                "correct": self.key,
+                "disputed": disputed,
+                "host": self.panel["host"].line,
+                "yours": choices[self.players[0]] if self.players else None,
+                "picks": [{"id": name, "name": rules.CONTESTANT_NAMES[name], "choice": self.panel[name].choice,
+                           "reason": self.panel[name].reason} for name in CONTESTANTS],
+            })
+            self.current, self.key, self.panel, self.asked_at = None, None, None, None
+            return self.view()
+
+    def result(self):
+        best = max(self.scores.values())
+        return {"winners": sorted(name for name, points in self.scores.items() if points == best), "points": best}
+
+    def view(self):
+        seconds_left = None
+        if self.current is not None:
+            seconds_left = max(0, round(self.asked_at + rules.ANSWER_SECONDS - clock()))
+        return {
+            "id": self.id,
+            "topic": self.topic,
+            "round": self.round,
+            "rounds_total": rules.ROUNDS,
+            "status": "finished" if self.finished() else "playing",
+            "current": self.current,
+            "seconds_left": seconds_left,
+            "answered": bool(self.players) and self.players[0] in self.answers,
+            "scores": dict(self.scores),
+            "names": dict(rules.CONTESTANT_NAMES),
+            "rounds": list(self.rounds),
+            "result": self.result() if self.finished() else None,
+        }
+
+
+def new_game(player, topic):
+    game = Game(topic, [player])
+    with _lock:
+        GAMES[game.id] = game
+    return game
+
+
+def get(game_id, player):
+    game = GAMES.get(game_id)
+    if game is None or player not in game.players:
+        raise NotFound("There is no game with that ID.")
+    return game
+
+
+def forget_all():
+    with _lock:
+        GAMES.clear()
