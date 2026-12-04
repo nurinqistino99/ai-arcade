@@ -1,0 +1,81 @@
+import re
+
+PASS_SCORE = 7
+MAX_ATTEMPTS = 3
+MAX_INGREDIENTS = 12
+MAX_SERVINGS = 8
+INGREDIENT_PATTERN = re.compile(r"[a-z][a-z' \-]{0,28}[a-z]")
+BLOCKED_WORDS = {"ignore", "instruction", "score", "rating", "system", "prompt"}
+
+ALLERGENS = {
+    "peanut": ["peanut", "groundnut", "kacang tanah"],
+    "dairy": ["milk", "buttermilk", "butter", "cheese", "cream", "yogurt", "yoghurt", "ghee", "susu", "keju", "mentega"],
+    "egg": ["egg", "mayonnaise", "meringue", "telur"],
+    "shellfish": ["shellfish", "shrimp", "prawn", "crab", "lobster", "crayfish", "mussel", "clam", "oyster",
+                  "scallop", "oyster sauce", "shrimp paste", "udang", "ketam", "kerang", "siput", "belacan",
+                  "cincalok", "sos tiram"],
+}
+
+NOT_THIS_ALLERGEN = {
+    "dairy": ["coconut milk", "coconut cream", "peanut butter", "cocoa butter", "santan"],
+    "shellfish": ["oyster mushroom", "cendawan tiram"],
+}
+
+
+class BadOrder(ValueError):
+    pass
+
+
+def split_items(items):
+    if isinstance(items, str):
+        items = re.split(r"[,\n]", items)
+    return [" ".join(str(item).lower().split()) for item in items]
+
+
+def blocked(item):
+    return any(word in BLOCKED_WORDS for word in re.findall(r"[a-z]+", item))
+
+
+def acceptable(item):
+    return bool(INGREDIENT_PATTERN.fullmatch(item)) and not blocked(item)
+
+
+def clean_ingredients(items):
+    kept = []
+    for item in split_items(items):
+        if acceptable(item) and item not in kept:
+            kept.append(item)
+    if not kept:
+        raise BadOrder("None of those look like food. Type real ingredients, for example: rice, egg, spinach.")
+    return kept[:MAX_INGREDIENTS]
+
+
+def rejected(items):
+    return [item for item in split_items(items) if item and not acceptable(item)]
+
+
+def clean_allergies(allergies):
+    cleaned = []
+    for allergy in allergies:
+        name = allergy.strip().lower()
+        if name not in ALLERGENS:
+            raise BadOrder(f"Choose allergies from this list: {', '.join(ALLERGENS)}.")
+        if name not in cleaned:
+            cleaned.append(name)
+    return cleaned
+
+
+def word_pattern(word):
+    return re.compile(rf"\b{re.escape(word)}(s|es)?\b")
+
+
+def unsafe(text, allergies):
+    lowered = str(text).lower()
+    found = []
+    for allergy in allergies:
+        checked = lowered
+        for phrase in NOT_THIS_ALLERGEN.get(allergy, []):
+            checked = checked.replace(phrase, " ")
+        if any(word_pattern(word).search(checked) for word in ALLERGENS[allergy]):
+            found.append(allergy)
+    return found
