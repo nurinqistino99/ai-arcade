@@ -4,6 +4,9 @@ Set-Location $root
 
 $env:DATABASE_URL = "postgresql+psycopg://arcade:arcade_dev_only@127.0.0.1:5442/arcade"
 $env:REDIS_URL = "redis://127.0.0.1:6390/0"
+# The Nuxt page server (and Caddy) on this computer pass on the player's address in X-Forwarded-For.
+# The gateway believes that header only from these addresses, so each player gets their own rate limit.
+$env:TRUSTED_PROXIES = "127.0.0.1,::1"
 # Secure cookies are sent over HTTPS only, so they are on only when Caddy serves HTTPS (start_all.ps1 -Https).
 $env:COOKIE_SECURE = if ($env:ARCADE_HTTPS -eq "1") { "true" } else { "false" }
 if (-not $env:JWT_SECRET) {
