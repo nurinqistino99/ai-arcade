@@ -104,8 +104,14 @@ def adk_model(game, role=None, timeout=60):
         return practice_adk_model(game, role)
     from google.adk.models.lite_llm import LiteLlm
     s = role_settings(role)
+    # drop_params: if a model cannot take a setting (a reasoning model and temperature, for example),
+    # LiteLLM leaves that setting out instead of failing the call.
+    extra = {"drop_params": True}
+    effort = setting("LLM_REASONING_EFFORT", "")
+    if effort:
+        extra["reasoning_effort"] = effort  # "none" lets a reasoning model accept each agent's temperature
     return LiteLlm(model=f"{s['LLM_PROVIDER']}/{s['LLM_MODEL']}", api_key=s["LLM_API_KEY"] or None,
-                   api_base=s["LLM_BASE_URL"] or None, timeout=timeout)
+                   api_base=s["LLM_BASE_URL"] or None, timeout=timeout, **extra)
 
 
 def practice_adk_model(game, role=None, answer=None, seen=None):

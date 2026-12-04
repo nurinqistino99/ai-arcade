@@ -52,3 +52,15 @@ def test_no_model_or_provider_name_is_written_in_the_code():
     for path in [*SERVICE.glob("*.py"), *SERVICE.glob("quiz_agents/*.py")]:
         text = path.read_text(encoding="utf-8").lower()
         assert not any(name in text for name in names), path.name
+
+
+def test_a_setting_a_model_cannot_take_is_left_out_not_an_error(real_settings):
+    # Found in Phase 9: a reasoning model refused temperature=0.7 and the quiz writer failed.
+    assert llm.get_model("writer")._additional_args["drop_params"] is True
+
+
+def test_reasoning_effort_is_sent_only_when_env_sets_it(real_settings, monkeypatch):
+    monkeypatch.delenv("LLM_REASONING_EFFORT", raising=False)
+    assert "reasoning_effort" not in llm.get_model("host")._additional_args
+    monkeypatch.setenv("LLM_REASONING_EFFORT", "none")
+    assert llm.get_model("host")._additional_args["reasoning_effort"] == "none"
