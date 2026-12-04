@@ -76,7 +76,7 @@ def test_an_order_stops_by_itself_when_its_budget_is_used(seen, monkeypatch):
 
 def test_each_order_counts_its_steps_and_starts_with_a_fresh_budget(seen):
     first = run_order(["rice", "carrot"], [])
-    assert first.model_steps == 3, "inspector, chef + nutritionist, critic"
+    assert first.model_steps == 4, "inspector, chef, critic, then the nutritionist once"
     second = run_order(["rice", "carrot"], [])
     assert second.model_steps == first.model_steps, "the second order did not inherit the first order's steps"
 

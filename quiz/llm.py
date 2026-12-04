@@ -1,5 +1,5 @@
 import guard
-from arcade import adk_model, model_name
+from arcade import adk_model, model_label
 
 GAME = "quiz"
 
@@ -14,4 +14,4 @@ def get_model(name):
 
 def name_for(name):
     """The model behind an agent, for the server-side trace and cost report only. Never sent to the page."""
-    return model_name(role_for(name))
+    return model_label(role_for(name))

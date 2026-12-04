@@ -20,7 +20,7 @@ class Kitchen:
     def __init__(self, scores=(8,), recipe=SAFE_RECIPE):
         self.scores = list(scores)
         self.recipe = recipe
-        self.cooked, self.judged, self.inspected = [], [], []
+        self.cooked, self.judged, self.inspected, self.nutrition_for = [], [], [], []
 
     def inspect(self, ingredients):
         self.inspected.append(list(ingredients))
@@ -28,7 +28,11 @@ class Kitchen:
 
     def cook(self, ingredients, allergies, servings, feedback):
         self.cooked.append({"ingredients": list(ingredients), "allergies": list(allergies), "feedback": feedback})
-        return {"recipe": self.recipe, "nutrition": Nutrition(calories_per_serving=400, tip="Drink water.")}
+        return {"recipe": self.recipe}
+
+    def nutrition(self, recipe):
+        self.nutrition_for.append(recipe)
+        return Nutrition(calories_per_serving=400, tip="Drink water.")
 
     def judge(self, recipe):
         self.judged.append(recipe)
@@ -42,7 +46,18 @@ def kitchen(monkeypatch):
     monkeypatch.setattr(crew, "inspect_pantry", fake.inspect)
     monkeypatch.setattr(crew, "cook", lambda *a: fake.cook(*a))
     monkeypatch.setattr(crew, "judge", fake.judge)
+    monkeypatch.setattr(crew, "nutrition", fake.nutrition)
     return fake
+
+
+REAL_CREW_TESTS = {"test_crew_e2e", "test_harness"}  # these run the real CrewAI agents on the practice model
+
+
+@pytest.fixture(autouse=True)
+def practice_nutritionist(request, monkeypatch):
+    """Tests that fake the chef and critic also get a fake nutritionist, unless they patch their own."""
+    if request.module.__name__ not in REAL_CREW_TESTS:
+        monkeypatch.setattr(crew, "nutrition", lambda recipe: Nutrition(calories_per_serving=400, tip="Drink water."))
 
 
 @pytest.fixture(autouse=True)

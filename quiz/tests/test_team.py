@@ -61,11 +61,15 @@ def test_each_agent_has_its_own_temperature():
 
 def test_every_call_is_recorded_with_its_model_on_the_server(seen, monkeypatch):
     monkeypatch.setattr(recorder, "CALLS", [])
+    # A real provider in the settings (the `seen` fixture still answers with the practice model, no network),
+    # so the recorder writes the configured model names. With LLM_PROVIDER=fake it writes "fake".
+    monkeypatch.setenv("LLM_PROVIDER", "openai")
+    monkeypatch.setenv("LLM_MODEL", "default-model")
     monkeypatch.setenv("MODEL_QUIZ_PROFESSOR", "professor-model")
     team.ask_panel(PUBLIC)
     models = {call["step"]: call["model"] for call in recorder.CALLS}
     assert models["professor"] == "professor-model"
-    assert models["rookie"] == arcade.model_name(), "the rookie falls back to LLM_MODEL"
+    assert models["rookie"] == "default-model", "the rookie falls back to LLM_MODEL"
 
 
 def test_a_bad_shape_is_tried_again_then_fails(monkeypatch):
