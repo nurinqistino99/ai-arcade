@@ -1,10 +1,12 @@
 import asyncio
+import threading
 import time
 
 from google.adk.runners import Runner
 from google.adk.sessions import InMemorySessionService
 from google.genai import types
 
+import guard
 import llm
 from models import Answer, HostLine, Question
 from quiz_agents import agent as agents
@@ -19,6 +21,26 @@ PANEL = ["fact_checker", "host", *agents.CONTESTANTS]
 
 class BadAnswer(Exception):
     pass
+
+
+# Tokens used by the runs of one engine call (one thread), so the game can add them to its budget.
+_meter = threading.local()
+
+
+def start_meter():
+    _meter.tokens = 0
+
+
+def spent_tokens():
+    return getattr(_meter, "tokens", 0)
+
+
+def checked(name, output):
+    """Every agent's answer goes through the harness. An unreadable one (None) means: try the run once more."""
+    answer = guard.validate(output, SHAPES[name], llm.GAME)
+    if answer is None:
+        raise ValueError(f"{name} did not answer in the agreed shape")
+    return answer
 
 
 async def run_once(node, text):
@@ -43,14 +65,16 @@ def run(node, text, names):
         started = time.time()
         try:
             outputs, usage = asyncio.run(run_once(node, text))
-            answers = {name: SHAPES[name].model_validate(outputs[name]) for name in names}
+            answers = {name: checked(name, outputs[name]) for name in names}
         except Exception as error:  # a model error, a timeout or an answer in the wrong shape
             problem = error
             for name in names:
                 record(llm.GAME, name, started, 0, 0, llm.name_for(name), outcome="failed", retries=attempt)
             continue
         for name in names:
-            record(llm.GAME, name, started, *usage.get(name, (0, 0)), llm.name_for(name), retries=attempt)
+            tokens_in, tokens_out = usage.get(name, (0, 0))
+            _meter.tokens = spent_tokens() + tokens_in + tokens_out
+            record(llm.GAME, name, started, tokens_in, tokens_out, llm.name_for(name), retries=attempt)
         return answers
     raise BadAnswer(f"{', '.join(names)} did not answer in the agreed shape") from problem
 

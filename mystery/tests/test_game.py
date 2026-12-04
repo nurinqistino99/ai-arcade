@@ -143,10 +143,10 @@ def test_no_questions_left(game, monkeypatch):
     assert search(game, "r1")["status"] == "playing", "searching is still allowed"
 
 
-def test_too_long_question_is_refused(game, monkeypatch):
-    monkeypatch.setattr(case, "MAX_QUESTION_LENGTH", 2)
-    with pytest.raises(games.GameError, match="too long"):
-        ask(game, "s1", "Where?")
+def test_too_long_question_is_cut_to_the_limit(game, spy, monkeypatch):
+    monkeypatch.setattr(case, "MAX_QUESTION_LENGTH", 5)
+    view = ask(game, "s1", "Where were you?")
+    assert view["history"][-2]["text"].endswith(": Where")
 
 
 def test_empty_question_is_refused(game):

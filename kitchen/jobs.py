@@ -2,11 +2,13 @@ import threading
 import time
 import uuid
 
+import guard
 import rules
 from flow import CookingFlow, run_order
 
 MAX_JOB_SECONDS = 180
 MAX_ITEMS = 30
+MAX_ITEM_LENGTH = 60
 FAILED = "The kitchen had a problem and nothing was served. Please try again."
 
 _lock = threading.Lock()
@@ -44,7 +46,18 @@ def check_order(order):
         allergies = rules.clean_allergies(order.get("allergies") or [])
     except rules.BadOrder as problem:
         raise JobError(str(problem))
-    return {"ingredients": [str(item)[:60] for item in items], "allergies": allergies, "servings": servings}
+    return {"ingredients": cleaned_items(items), "allergies": allergies, "servings": servings}
+
+
+def cleaned_items(items):
+    """Every typed item goes through the harness: control characters out, spaces collapsed, cut to the limit."""
+    kept = []
+    for item in items:
+        try:
+            kept.append(guard.clean_input(item, MAX_ITEM_LENGTH))
+        except guard.BadInput:
+            continue  # an empty or one-letter item is simply left out
+    return kept
 
 
 def refresh(job):

@@ -1,7 +1,8 @@
+import guard
 from arcade import langchain_model, model_name
 
 GAME = "mystery"
-MODEL_TIMEOUT_SECONDS = 30
+MODEL_TIMEOUT_SECONDS = guard.MODEL_TIMEOUT_SECONDS
 _models = {}
 
 
