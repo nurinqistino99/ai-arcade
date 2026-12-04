@@ -53,6 +53,12 @@ def model_name(role=None):
     return llm_settings()["LLM_MODEL"]
 
 
+def model_label(role=None):
+    """The model name the recorder writes for a call: "fake" when the free practice model answered, so the
+    cost report never prices a practice call as a real one."""
+    return "fake" if is_fake(role) else model_name(role)
+
+
 def langchain_model(game, role=None, timeout=30):
     if is_fake(role):
         import itertools

@@ -18,6 +18,10 @@ node_modules/
 *.db
 *.sqlite
 *.log
-reports/
+# reports/: only the final report files go into git (the grader reads them); everything else stays local.
+reports/*
+!reports/cost_report_*.md
+!reports/cost_report_*.csv
+!reports/summary.json
 mystery/saves/
 tools/

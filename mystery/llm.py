@@ -1,5 +1,5 @@
 import guard
-from arcade import langchain_model, model_name
+from arcade import langchain_model, model_label
 
 GAME = "mystery"
 MODEL_TIMEOUT_SECONDS = guard.MODEL_TIMEOUT_SECONDS
@@ -18,4 +18,4 @@ def get_llm(role=None):
 
 
 def name_for(role=None):
-    return model_name(role)
+    return model_label(role)

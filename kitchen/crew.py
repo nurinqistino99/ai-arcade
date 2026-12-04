@@ -11,7 +11,7 @@ os.environ.setdefault("CREWAI_TRACING_ENABLED", "false")
 from crewai import Agent, Crew, Process, Task
 
 import guard
-from arcade import crewai_llm, model_name
+from arcade import crewai_llm, model_label
 from models import Nutrition, PantryReport, Recipe, Verdict
 from recorder import record
 
@@ -98,11 +98,11 @@ def run(tasks, shapes, tries=2, step="crew", model_role=None):
             answers = [answer_of(t, shape) for t, shape in zip(tasks, shapes)]
         except ValueError as error:
             problem = error
-            record(GAME, step, started, 0, 0, model_name(model_role), outcome="bad_shape", retries=attempt)
+            record(GAME, step, started, 0, 0, model_label(model_role), outcome="bad_shape", retries=attempt)
             continue
         usage = result.token_usage
         budget.tokens += usage.prompt_tokens + usage.completion_tokens
-        record(GAME, step, started, usage.prompt_tokens, usage.completion_tokens, model_name(model_role),
+        record(GAME, step, started, usage.prompt_tokens, usage.completion_tokens, model_label(model_role),
                retries=attempt)
         return answers
     raise BadAnswer(f"{step} did not answer in the agreed shape") from problem

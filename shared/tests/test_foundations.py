@@ -119,6 +119,15 @@ def test_recorder_notes_every_field(monkeypatch):
     assert call["started"] == started and call["seconds"] >= 1.5
     assert call["input_tokens"] == 120 and call["output_tokens"] == 30
     assert call["model"] == "fake" and call["outcome"] == "ok" and call["retries"] == 1
+    assert call["ended"] >= call["started"] + 1.5
+    assert call["run"] is None, "outside report.py a call belongs to no numbered run"
+
+
+def test_recorder_stamps_the_run_number_report_py_is_playing(monkeypatch):
+    monkeypatch.setattr(recorder, "CALLS", [])
+    monkeypatch.setattr(recorder, "RUN", 7)
+    recorder.record("kitchen", "cook", time.time(), 1, 1, "fake")
+    assert recorder.CALLS[0]["run"] == 7
 
 
 def test_recorder_keeps_calls_in_order(monkeypatch):
@@ -194,3 +203,14 @@ def test_settings_file_saved_with_a_hidden_bom_mark_still_works(tmp_path, monkey
     env_file.write_bytes(b"\xef\xbb\xbfARCADE_BOM_TEST=openai\nOTHER=1\n")
     arcade.load_settings(env_file)
     assert arcade.setting("ARCADE_BOM_TEST") == "openai"
+
+
+def test_calls_made_with_the_practice_model_are_recorded_as_fake(monkeypatch):
+    # The cost report prices calls by model, so a free practice call must never carry a real model's name.
+    monkeypatch.setenv("LLM_PROVIDER", "fake")
+    monkeypatch.setenv("LLM_MODEL", "some-real-model")
+    assert arcade.model_label("quiz_host") == "fake"
+    monkeypatch.setenv("LLM_PROVIDER", "openai")
+    monkeypatch.setenv("MODEL_QUIZ_HOST", "a-cheaper-model")
+    assert arcade.model_label("quiz_host") == "a-cheaper-model"
+    assert arcade.model_label("quiz_writer") == "some-real-model"
