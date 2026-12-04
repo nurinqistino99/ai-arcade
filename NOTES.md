@@ -120,4 +120,4 @@ Something I learned: on Windows, vitest found no tests when the folder path star
 Checked: through `http://127.0.0.1:3100/api` a new account registered, signed in (cookies on `/` and `/api/auth`, `no-store`), `/me`, refresh, leaderboard, health, sign out, then `/me` was 401; a made-up path was 404; every page answers with `no-store` and `X-Frame-Options: DENY`.
 Run: `scripts\start_all.ps1` in one window, `scripts\start_web.ps1` in another, then open http://localhost:3100.
 Tests: `web/tests`, 26 passed (`npm test`); type check passed (`npx vue-tsc --noEmit -p .nuxt/tsconfig.app.json`).
-Done when: TODO (me): register, sign in, play all three games in the browser and return to the picker without being signed out.
+Done when: passed (checked by me in the browser, 2026-12-04): registered, signed in, played all three games and went back to the picker without being signed out.
