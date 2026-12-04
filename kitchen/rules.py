@@ -37,6 +37,13 @@ def split_items(items):
     return [" ".join(str(item).lower().split()) for item in items]
 
 
+def as_listed(item):
+    """An item named by a model, made comparable with what the player typed: no list bullet or number in front
+    ("- rice", "1. rice"), no full stop after it, lowercase, single spaces."""
+    item = re.sub(r"^\s*(?:[-*•]|\d+[.)])\s*", "", str(item))
+    return " ".join(item.strip().rstrip(".").lower().split())
+
+
 def blocked(item):
     return any(word in BLOCKED_WORDS for word in re.findall(r"[a-z]+", item))
 

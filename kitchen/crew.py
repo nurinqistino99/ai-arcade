@@ -1,6 +1,7 @@
 import os
 import threading
 import time
+from contextlib import contextmanager
 
 # CrewAI's own telemetry and its "View trace?" cloud offer are switched off: the kitchen never sends
 # order data to CrewAI's servers, and a running order never stops to wait for an answer on the console.
@@ -27,16 +28,34 @@ class OverBudget(Exception):
     """This order has used its steps or tokens (guard.within_budget). It is not retried: the order fails."""
 
 
-# Each order cooks in its own thread, so each thread keeps its own count of model steps and tokens.
-_meter = threading.local()
+# Which order is calling the model right now. The counts live in that order's own state (model_steps, tokens),
+# so they stay with the order even when CrewAI runs its steps on different threads.
+_current = threading.local()
 
 
-def start_meter():
-    _meter.steps, _meter.tokens = 0, 0
+class Counter:
+    """Used when there is no order (a single step run on its own): a budget of its own that starts at zero."""
+    model_steps = 0
+    tokens = 0
+
+
+@contextmanager
+def metered(order_state):
+    """Every model call inside this block counts against this order's budget."""
+    _current.state = order_state
+    try:
+        yield
+    finally:
+        _current.state = None
+
+
+def counter():
+    return getattr(_current, "state", None) or Counter()
 
 
 def spent():
-    return getattr(_meter, "steps", 0), getattr(_meter, "tokens", 0)
+    state = counter()
+    return state.model_steps, state.tokens
 
 
 def make_llm(model_role):
@@ -67,11 +86,11 @@ def answer_of(job, shape):
 
 def run(tasks, shapes, tries=2, step="crew", model_role=None):
     problem = None
+    budget = counter()
     for attempt in range(tries):
-        steps, tokens = spent()
-        if not guard.within_budget(steps, tokens):
+        if not guard.within_budget(budget.model_steps, budget.tokens):
             raise OverBudget(f"{step}: this order has used its model budget")
-        _meter.steps = steps + 1
+        budget.model_steps += 1
         started = time.time()
         try:
             result = Crew(agents=[t.agent for t in tasks], tasks=tasks, process=Process.sequential,
@@ -82,7 +101,7 @@ def run(tasks, shapes, tries=2, step="crew", model_role=None):
             record(GAME, step, started, 0, 0, model_name(model_role), outcome="bad_shape", retries=attempt)
             continue
         usage = result.token_usage
-        _meter.tokens = spent()[1] + usage.prompt_tokens + usage.completion_tokens
+        budget.tokens += usage.prompt_tokens + usage.completion_tokens
         record(GAME, step, started, usage.prompt_tokens, usage.completion_tokens, model_name(model_role),
                retries=attempt)
         return answers

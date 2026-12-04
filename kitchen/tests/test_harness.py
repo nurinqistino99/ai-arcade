@@ -62,7 +62,6 @@ def test_answers_are_checked_by_the_harness_validate():
 
 def test_no_model_call_once_the_step_budget_is_used(seen, monkeypatch):
     monkeypatch.setattr(guard, "MAX_STEPS", 0)
-    crew.start_meter()
     with pytest.raises(crew.OverBudget):
         crew.judge(crew.Recipe(title="Rice", ingredients=["rice"], steps=["Cook it."]))
     assert seen.get("kitchen_critic", []) == []
