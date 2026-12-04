@@ -4,7 +4,8 @@ Set-Location $root
 
 $env:DATABASE_URL = "postgresql+psycopg://arcade:arcade_dev_only@127.0.0.1:5442/arcade"
 $env:REDIS_URL = "redis://127.0.0.1:6390/0"
-$env:COOKIE_SECURE = "false"
+# Secure cookies are sent over HTTPS only, so they are on only when Caddy serves HTTPS (start_all.ps1 -Https).
+$env:COOKIE_SECURE = if ($env:ARCADE_HTTPS -eq "1") { "true" } else { "false" }
 if (-not $env:JWT_SECRET) {
     $env:JWT_SECRET = & "$root\gateway\.venv\Scripts\python.exe" -c "import secrets; print(secrets.token_hex(32))"
 }

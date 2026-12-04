@@ -40,7 +40,8 @@ def make_game(name):
             # The test plays the game service here: this is what a real game puts in its finished view.
             return {"id": path.split("/")[1] if "/" in path else path, "status": "finished", "report": said}
         return {"game": name, "path": path, "method": request.method, "player": player,
-                "body": (await request.body()).decode(), "headers": dict(request.headers),
+                "body": (await request.body()).decode(),
+                "headers": {k: v for k, v in request.headers.items() if k != "x-internal-secret"},
                 "query": str(request.url.query)}
 
     return app

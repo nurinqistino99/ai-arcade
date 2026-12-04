@@ -100,3 +100,12 @@ Problems the real model showed, each fixed with a test first:
 3. The quiz writer failed: my model is a reasoning model and only takes temperature 1 while it reasons. LiteLLM now leaves out settings a model cannot take (`drop_params`), and `LLM_REASONING_EFFORT=none` in `.env` turns reasoning off so each agent's temperature is used.
 What I noticed: with a strong model the "careless rookie" still answered every question right; the persona changes how Zippy talks more than what Zippy knows. The model writes the words; the scoreboard is still decided by code.
 Tip: `start_all.ps1` opens the three games in minimised windows; they must stay open.
+
+## Phase 10: Private traffic (code done; my Wireshark captures still to do)
+
+Think first: TODO (me): my answers to the five questions (what HTTP shows on Wi-Fi, why JavaScript encryption is not a fix, why secrets still never go to the page, why no-store, when the gateway-to-game traffic needs TLS).
+Built: a `Caddyfile` (reverse_proxy only, `tls internal`, HSTS, HTTP on 8080 redirects to HTTPS on 8443, admin API off); `start_all.ps1 -Https` refuses Caddy older than 2.11.9, starts Caddy and turns on Secure cookies; every gateway answer now has `Cache-Control: no-store` (a middleware); `gateway/tests/test_secret_scan.py` plays through every route and scans every body and header for passwords, hashes, emails, server secrets, a model key and stack traces, and checks the cookie flags.
+Found by the scan: `/health` and a few other answers had no `no-store`; fixed with the middleware.
+`SECURITY.md` has the Caddy version table and what each protection is checked by.
+Still to do: install Caddy 2.11.9+ in `tools\` and Wireshark (with Npcap loopback), then the two captures (HTTP readable, HTTPS not) into SECURITY.md.
+Tests: gateway 158 passed.

@@ -34,6 +34,14 @@ async def lifespan(app):
 app = FastAPI(title="AI Arcade gateway", lifespan=lifespan)
 
 
+@app.middleware("http")
+async def do_not_store(request: Request, call_next):
+    # Every gateway answer is about a signed-in player or the server, so no browser or proxy may keep a copy.
+    response = await call_next(request)
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 def error(status, message, headers=None):
     return JSONResponse({"code": CODES.get(status, "error"), "message": message},
                         status_code=status, headers=headers)
