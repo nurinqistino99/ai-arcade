@@ -119,3 +119,44 @@ def test_a_failing_model_step_stops_the_flow(monkeypatch, kitchen):
     monkeypatch.setattr(crew, "cook", broken)
     with pytest.raises(TimeoutError):
         flow.run_order(PLAYER_LIST, [])
+
+
+# --- Phase 13 cost change: the nutritionist works once, on the dish the player will see ---
+
+def use(monkeypatch, fake):
+    for name, action in (("inspect_pantry", fake.inspect), ("cook", lambda *a: fake.cook(*a)),
+                         ("judge", fake.judge), ("nutrition", fake.nutrition)):
+        monkeypatch.setattr(crew, name, action)
+
+
+def test_after_two_redos_nutrition_is_asked_once_for_the_served_dish(monkeypatch):
+    fake = Kitchen(scores=(5, 6, 8))
+    use(monkeypatch, fake)
+    state = flow.run_order(PLAYER_LIST, [])
+    assert state.outcome == "served" and len(fake.cooked) == 3
+    assert len(fake.nutrition_for) == 1, "not once per attempt"
+    assert state.served["nutrition"]["calories_per_serving"] == 400
+
+
+def test_a_refused_dish_gets_nutrition_once_for_its_best_attempt(monkeypatch):
+    fake = Kitchen(scores=(4, 6, 5))
+    use(monkeypatch, fake)
+    state = flow.run_order(PLAYER_LIST, [])
+    assert state.outcome == "refused" and state.best["score"] == 6
+    assert len(fake.nutrition_for) == 1
+    assert state.best["nutrition"]["tip"] == "Drink water."
+
+
+def test_an_unsafe_dish_needs_no_nutritionist(monkeypatch):
+    fake = Kitchen(recipe=Recipe(title="Prawn Rice", ingredients=["prawns", "rice"], steps=["Cook."]))
+    use(monkeypatch, fake)
+    flow.run_order(["rice", "carrot"], ["shellfish"])
+    assert fake.nutrition_for == []
+
+
+def test_nutrition_never_changes_a_decision(monkeypatch):
+    fake = Kitchen(scores=(8,))
+    use(monkeypatch, fake)
+    flow.run_order(PLAYER_LIST, [])
+    assert len(fake.judged) == 1 and len(fake.nutrition_for) == 1
+    assert fake.nutrition_for[0] == fake.judged[0], "the nutritionist sees the same finished recipe, after the verdict"

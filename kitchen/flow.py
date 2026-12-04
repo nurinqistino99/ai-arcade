@@ -3,6 +3,7 @@ from pydantic import BaseModel, Field
 
 import crew
 import rules
+from models import Recipe
 
 
 class CookState(BaseModel):
@@ -32,6 +33,11 @@ class CookingFlow(Flow[CookState]):
 
     def note(self, line):
         self.state.progress.append(line)
+
+    def add_nutrition(self, dish):
+        """The nutritionist works once, on the dish the player will see, after code has decided."""
+        with crew.metered(self.state):
+            dish["nutrition"] = crew.nutrition(Recipe(**dish["recipe"])).model_dump()
 
     @start()
     def inspect_pantry(self):
@@ -84,7 +90,7 @@ class CookingFlow(Flow[CookState]):
         with crew.metered(state):
             verdict = crew.judge(recipe)
         state.rounds.append({"attempt": state.attempt, "recipe": recipe.model_dump(),
-                             "nutrition": dish["nutrition"].model_dump(), "score": verdict.score,
+                             "nutrition": None, "score": verdict.score,
                              "comment": verdict.comment, "improvement": verdict.improvement})
         self.note(f"Critic: {verdict.score}/10.")
         if verdict.score >= rules.PASS_SCORE:
@@ -99,12 +105,15 @@ class CookingFlow(Flow[CookState]):
     def serve_dish(self):
         self.state.outcome = "served"
         self.state.served = self.state.rounds[-1]
+        self.add_nutrition(self.state.served)
         self.note("Served!")
 
     @listen("refuse")
     def refuse_dish(self):
         self.state.outcome = "refused"
         self.state.best = max(self.state.rounds, key=lambda r: r["score"]) if self.state.rounds else None
+        if self.state.best:
+            self.add_nutrition(self.state.best)
         self.note("Not served.")
 
 

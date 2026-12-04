@@ -55,7 +55,7 @@ SCENARIOS = {
     "quiz": {"topic": "Space", "rounds": 5, "choice": 0},
 }
 # Recorded model calls one run is expected to make (kitchen: more if the critic asks for a redo).
-CALLS_PER_RUN = {"mystery": 5, "kitchen": 3, "quiz": 30}
+CALLS_PER_RUN = {"mystery": 5, "kitchen": 4, "quiz": 30}
 CSV_COLUMNS = ["game", "run", "step", "started_at", "ended_at", "latency_s", "input_tokens", "output_tokens",
                "cost_usd", "outcome", "retries", "model"]
 
@@ -185,7 +185,7 @@ def play_child(args):
         runs.append(run)
         spent += sum(cost(c) for c in calls)
         label = "warm-up" if number == 0 else f"run {number}/{args.runs}"
-        print(f"  {args.play} {label}: {run['seconds']:.1f} s, {len(calls)} calls, ${spent:.4f} so far"
+        print(f"  {args.play} {label}: {run['seconds']:.1f} s, {len(calls)} calls, ${spent:.4f} for {args.play} so far"
               + (f", problem: {error}" if error else ""), flush=True)
         if spent >= args.limit_left:
             stopped = True
