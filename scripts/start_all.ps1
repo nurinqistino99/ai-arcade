@@ -9,6 +9,16 @@ if (-not $env:INTERNAL_SECRET) {
 }
 
 $games = [ordered]@{ mystery = 8301; kitchen = 8302; quiz = 8303 }
+
+# Stop early if an old window still holds a port, or the new service there would fail to start.
+$busy = foreach ($port in @(8300) + @($games.Values)) {
+    if (Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue) { $port }
+}
+if ($busy) {
+    Write-Host "These ports are still in use: $($busy -join ', ')." -ForegroundColor Red
+    Write-Host "Close the old game and gateway windows (or press Ctrl+C in them), then run this again." -ForegroundColor Red
+    exit 1
+}
 foreach ($name in $games.Keys) {
     $dir = Join-Path $root $name
     $port = $games[$name]
