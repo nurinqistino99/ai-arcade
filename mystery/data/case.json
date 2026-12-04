@@ -1,0 +1,44 @@
+{
+  "title": "The Vanishing Moon Pearl",
+  "intro": "During Grandma Rosalind's 80th birthday dinner at Midnight Mansion, the lights went out from 9:00 to 9:10 pm. When they came back on, the Moon Pearl necklace was gone from its glass case in the Library. A storm outside means nobody has left the house.",
+  "suspects": [
+    {"id": "s1", "name": "Victor Hale", "role": "Grandma's nephew", "voice": "charming, uses fancy words",
+     "alibi": "at the dinner table telling jokes during the blackout",
+     "knows": ["saw a small candle light moving towards the Library during the blackout"],
+     "hides": ["he owes a lot of money and asked Grandma for a loan"]},
+    {"id": "s2", "name": "Agnes Bramble", "role": "housekeeper", "voice": "strict, short sentences",
+     "alibi": "went to the Kitchen to look for candles",
+     "knows": ["where every key in the house is kept"],
+     "hides": ["she secretly reads Grandma's letters"]},
+    {"id": "s3", "name": "Dr. Felix Moreau", "role": "family doctor", "voice": "calm, slow, says \"hmm\" a lot",
+     "alibi": "in the Conservatory getting some fresh air",
+     "knows": ["Grandma planned to give the pearl to a museum next week"],
+     "hides": ["he knocked over and broke a vase, and hid the pieces"]},
+    {"id": "s4", "name": "Lily Chen", "role": "young artist and guest", "voice": "cheerful, fast, lots of exclamation marks",
+     "alibi": "at the dinner table taking photos with flash",
+     "knows": ["Agnes's apron smelled of candle smoke after the lights came back"],
+     "hides": ["she came to the party without an invitation"]},
+    {"id": "s5", "name": "Oscar Pike", "role": "gardener", "voice": "quiet, gruff, very few words",
+     "alibi": "outside in the shed trying to fix the generator",
+     "knows": ["the blackout was not caused by the storm, because the shed lights stayed on"],
+     "hides": ["he takes cuttings of Grandma's rare orchids and sells them"]}
+  ],
+  "rooms": [
+    {"id": "r1", "name": "Library", "clues": [
+      {"id": "c1", "text": "The glass case was opened with a key. No scratches, no broken glass."},
+      {"id": "c2", "text": "A drop of fresh candle wax on the carpet next to the case."}]},
+    {"id": "r2", "name": "Kitchen", "clues": [
+      {"id": "c3", "text": "The main fuse switch was pulled down by hand. The fuse is not burnt."},
+      {"id": "c4", "text": "The candle box is missing one candle, and the hook for the spare key ring is empty."}]},
+    {"id": "r3", "name": "Conservatory", "clues": [
+      {"id": "c5", "text": "Muddy boot prints come in from the garden door, stop at the orchids, and go back out. They never reach the hallway."}]},
+    {"id": "r4", "name": "Dining Room", "clues": [
+      {"id": "c6", "text": "Lily's flash photo, timed 9:05 pm, shows Victor and Lily at the table."}]}
+  ],
+  "weapons": [
+    {"id": "w1", "name": "Spare silver key ring"},
+    {"id": "w2", "name": "Victor's pocket knife"},
+    {"id": "w3", "name": "Garden shears"},
+    {"id": "w4", "name": "Brass letter opener"}
+  ]
+}
