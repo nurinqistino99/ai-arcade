@@ -1,17 +1,24 @@
 from contextlib import asynccontextmanager
 
-from fastapi import BackgroundTasks, Depends, FastAPI, Request
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 import accounts
+import config
 import db
+import limits
+import security
+from limits import client_ip
+from security import current_player
 
 FORGOT_REPLY = "If that email has an account, a link is on its way."
-CODES = {400: "bad_request", 401: "unauthorized", 403: "forbidden", 404: "not_found", 409: "conflict",
-         422: "bad_request", 429: "too_many_requests"}
+CODES = {400: "bad_request", 401: "unauthorized", 403: "forbidden", 404: "not_found", 405: "not_allowed",
+         409: "conflict", 422: "bad_request", 429: "too_many_requests", 502: "game_error",
+         503: "game_unavailable", 504: "game_timeout"}
 
 
 @asynccontextmanager
@@ -23,13 +30,19 @@ async def lifespan(app):
 app = FastAPI(title="AI Arcade gateway", lifespan=lifespan)
 
 
-def error(status, message):
-    return JSONResponse({"code": CODES.get(status, "error"), "message": message}, status_code=status)
+def error(status, message, headers=None):
+    return JSONResponse({"code": CODES.get(status, "error"), "message": message},
+                        status_code=status, headers=headers)
 
 
 @app.exception_handler(accounts.AccountError)
 async def account_error(request: Request, exc: accounts.AccountError):
     return error(exc.status, exc.message)
+
+
+@app.exception_handler(StarletteHTTPException)
+async def http_error(request: Request, exc: StarletteHTTPException):
+    return error(exc.status_code, str(exc.detail), getattr(exc, "headers", None))
 
 
 @app.exception_handler(RequestValidationError)
@@ -59,6 +72,21 @@ class Reset(BaseModel):
     password_again: str = Field(max_length=1000)
 
 
+class NewPassword(BaseModel):
+    current_password: str = Field(max_length=1000)
+    password: str = Field(max_length=1000)
+    password_again: str = Field(max_length=1000)
+
+
+class NewUsername(BaseModel):
+    current_password: str = Field(max_length=1000)
+    username: str = Field(max_length=100)
+
+
+class Confirm(BaseModel):
+    password: str = Field(max_length=1000)
+
+
 def public(user):
     return {"username": user.username, "game_id": user.game_id}
 
@@ -69,14 +97,43 @@ def health():
 
 
 @app.post("/auth/register", status_code=201)
-def register(body: SignUp, session: Session = Depends(db.get_db)):
+def register(body: SignUp, request: Request, session: Session = Depends(db.get_db)):
+    limits.take("register", client_ip(request))
     user = accounts.register(session, body.email, body.username, body.password, body.password_again)
     return public(user)
 
 
 @app.post("/auth/login")
-def login(body: SignIn, session: Session = Depends(db.get_db)):
-    return public(accounts.login(session, body.email, body.password))
+def login(body: SignIn, request: Request, response: Response, session: Session = Depends(db.get_db)):
+    limits.take("login", client_ip(request) + "|" + body.email.strip().lower())
+    user = accounts.login(session, body.email, body.password)
+    security.set_session_cookies(response, session, user)
+    return public(user)
+
+
+@app.post("/auth/refresh")
+def refresh(request: Request, response: Response, session: Session = Depends(db.get_db)):
+    user, new_refresh = security.rotate_refresh_token(session, request.cookies.get(security.REFRESH_COOKIE))
+    security.set_session_cookies(response, session, user, new_refresh)
+    return public(user)
+
+
+@app.post("/auth/logout")
+def logout(request: Request, response: Response, session: Session = Depends(db.get_db)):
+    try:
+        security.cancel_token(security.read_token(request.cookies.get(security.ACCESS_COOKIE)))
+    except HTTPException:
+        pass
+    security.end_refresh_token(session, request.cookies.get(security.REFRESH_COOKIE))
+    security.clear_session_cookies(response)
+    return {"message": "You are signed out."}
+
+
+@app.post("/auth/logout-all")
+def logout_all(response: Response, user=Depends(current_player), session: Session = Depends(db.get_db)):
+    security.revoke_player(session, user.id)
+    security.clear_session_cookies(response)
+    return {"message": "You are signed out on every device."}
 
 
 def reset_in_background(email):
@@ -85,7 +142,8 @@ def reset_in_background(email):
 
 
 @app.post("/auth/forgot")
-def forgot(body: Forgot, background: BackgroundTasks):
+def forgot(body: Forgot, request: Request, background: BackgroundTasks):
+    limits.take("forgot", client_ip(request))
     background.add_task(reset_in_background, body.email)
     return {"message": FORGOT_REPLY}
 
@@ -96,3 +154,41 @@ def reset(body: Reset, session: Session = Depends(db.get_db)):
         raise accounts.AccountError("The two passwords do not match.")
     accounts.reset_password(session, body.token, body.password)
     return {"message": "Your password has been changed. Please sign in again."}
+
+
+@app.get("/me")
+def me(response: Response, user=Depends(current_player)):
+    response.headers["Cache-Control"] = "no-store"
+    return {**public(user), "role": user.role}
+
+
+@app.post("/account/password")
+def change_password(body: NewPassword, response: Response, user=Depends(current_player),
+                    session: Session = Depends(db.get_db)):
+    user = session.merge(user)
+    accounts.change_password(session, user, body.current_password, body.password, body.password_again)
+    security.set_session_cookies(response, session, user)
+    return {"message": "Your password has been changed. Other devices are signed out."}
+
+
+@app.post("/account/username")
+def change_username(body: NewUsername, user=Depends(current_player), session: Session = Depends(db.get_db)):
+    user = session.merge(user)
+    return public(accounts.change_username(session, user, body.current_password, body.username))
+
+
+@app.post("/account/delete")
+def delete_account(body: Confirm, response: Response, user=Depends(current_player),
+                   session: Session = Depends(db.get_db)):
+    user = session.merge(user)
+    accounts.delete_account(session, user, body.password)
+    security.clear_session_cookies(response)
+    return {"message": "Your account and its data have been deleted."}
+
+
+@app.api_route("/games/{game}/{path:path}", methods=["GET", "POST"])
+def game(game: str, path: str, user=Depends(current_player)):
+    limits.take("action", user.id)
+    if game not in config.GAMES:
+        raise HTTPException(404, "There is no game with that name.")
+    raise HTTPException(503, "This game is not running yet.")

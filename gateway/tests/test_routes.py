@@ -1,19 +1,7 @@
 import logging
 import re
 
-import pytest
-from fastapi.testclient import TestClient
-
-import main
-from conftest import PASSWORD
-
-SIGN_UP = {"email": "nurin@example.com", "username": "nurin", "password": PASSWORD, "password_again": PASSWORD}
-
-
-@pytest.fixture
-def client(session):
-    with TestClient(main.app) as c:
-        yield c
+from conftest import PASSWORD, SIGN_UP
 
 
 def test_health(client):

@@ -7,3 +7,6 @@ email-validator
 python-dotenv
 pytest
 httpx
+pyjwt
+redis
+fakeredis

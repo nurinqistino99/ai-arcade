@@ -15,3 +15,17 @@ COMMON_PASSWORDS = {
 RESET_MINUTES = 30
 SITE_URL = setting("SITE_URL", "http://localhost:3100")
 GAME_ID_PREFIX = "AR-"
+
+ACCESS_MINUTES = 15
+REFRESH_DAYS = 7
+JWT_ALGORITHM = "HS256"
+MIN_SECRET_BYTES = 32
+LIMITS = {
+    "login": (5, 900),
+    "register": (5, 3600),
+    "forgot": (3, 3600),
+    "action": (30, 60),
+    "new_game": (10, 3600),
+}
+DAILY_MODEL_ACTIONS = 300
+GAMES = ["mystery", "kitchen", "quiz"]
