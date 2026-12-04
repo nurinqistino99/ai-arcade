@@ -1,0 +1,144 @@
+import json
+import socket
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import pytest
+
+import arcade
+import fake_model
+import recorder
+
+ROOT = Path(__file__).resolve().parents[2]
+SHARED = ROOT / "shared"
+
+
+@pytest.fixture(autouse=True)
+def practice_model(monkeypatch):
+    monkeypatch.setenv("LLM_PROVIDER", "fake")
+    monkeypatch.setenv("LLM_MODEL", "fake")
+    monkeypatch.delenv("LLM_API_KEY", raising=False)
+    monkeypatch.delenv("LLM_BASE_URL", raising=False)
+
+
+@pytest.fixture
+def no_network(monkeypatch):
+    def refuse(*args, **kwargs):
+        raise AssertionError("The practice model must never use the network")
+    monkeypatch.setattr(socket, "socket", refuse)
+    monkeypatch.setattr(socket, "create_connection", refuse)
+
+
+def test_setting_returns_the_value_without_spaces(monkeypatch):
+    monkeypatch.setenv("ARCADE_TEST_VALUE", "  hello  ")
+    assert arcade.setting("ARCADE_TEST_VALUE") == "hello"
+
+
+def test_missing_required_setting_names_the_setting(monkeypatch):
+    monkeypatch.delenv("ARCADE_TEST_MISSING", raising=False)
+    with pytest.raises(RuntimeError, match="ARCADE_TEST_MISSING is not set"):
+        arcade.setting("ARCADE_TEST_MISSING")
+
+
+def test_empty_setting_counts_as_missing(monkeypatch):
+    monkeypatch.setenv("ARCADE_TEST_MISSING", "   ")
+    with pytest.raises(RuntimeError, match="ARCADE_TEST_MISSING"):
+        arcade.setting("ARCADE_TEST_MISSING")
+
+
+def test_missing_optional_setting_uses_the_default(monkeypatch):
+    monkeypatch.delenv("ARCADE_TEST_MISSING", raising=False)
+    assert arcade.setting("ARCADE_TEST_MISSING", "fallback") == "fallback"
+
+
+def test_program_stops_at_start_up_and_names_the_missing_setting():
+    code = "import arcade; arcade.setting('ARCADE_TEST_MISSING')"
+    env = {"PATH": "", "SYSTEMROOT": __import__("os").environ.get("SYSTEMROOT", "")}
+    result = subprocess.run([sys.executable, "-c", code], cwd=SHARED, env=env,
+                            capture_output=True, text=True)
+    assert result.returncode != 0
+    assert "ARCADE_TEST_MISSING is not set. Add it to .env" in result.stderr
+
+
+def test_model_switch_has_the_same_four_settings():
+    assert set(arcade.llm_settings()) == {"LLM_PROVIDER", "LLM_MODEL", "LLM_API_KEY", "LLM_BASE_URL"}
+
+
+def test_fake_is_the_safe_default(monkeypatch):
+    monkeypatch.delenv("LLM_PROVIDER")
+    assert arcade.llm_settings()["LLM_PROVIDER"] == "fake"
+    assert arcade.is_fake()
+
+
+def test_a_real_provider_is_not_fake(monkeypatch):
+    monkeypatch.setenv("LLM_PROVIDER", "openai")
+    assert not arcade.is_fake()
+
+
+def test_fake_provider_ignores_capitals(monkeypatch):
+    monkeypatch.setenv("LLM_PROVIDER", "FAKE")
+    assert arcade.is_fake()
+
+
+@pytest.mark.parametrize("game", ["mystery", "kitchen", "quiz"])
+def test_practice_model_answers_every_game_with_no_network(no_network, game):
+    reply = fake_model.fake_reply(game)
+    assert isinstance(reply, str) and reply.strip()
+
+
+def test_practice_kitchen_answer_is_a_recipe():
+    recipe = json.loads(fake_model.fake_reply("kitchen"))
+    assert recipe["title"] and recipe["ingredients"] and recipe["steps"]
+
+
+def test_practice_quiz_answer_is_an_answer():
+    answer = json.loads(fake_model.fake_reply("quiz"))
+    assert answer["choice"] in (0, 1, 2, 3)
+    assert answer["reason"]
+
+
+def test_practice_model_gives_the_same_answer_every_time():
+    assert fake_model.fake_reply("mystery") == fake_model.fake_reply("mystery")
+
+
+def test_one_line_check_script_gets_an_answer():
+    code = "from fake_model import fake_reply; print(fake_reply('mystery'))"
+    result = subprocess.run([sys.executable, "-c", code], cwd=SHARED, capture_output=True, text=True)
+    assert result.returncode == 0
+    assert result.stdout.strip()
+
+
+def test_recorder_notes_every_field(monkeypatch):
+    monkeypatch.setattr(recorder, "CALLS", [])
+    started = time.time() - 1.5
+    recorder.record("quiz", "contestant", started, 120, 30, "fake", outcome="ok", retries=1)
+    call = recorder.CALLS[0]
+    assert call["game"] == "quiz" and call["step"] == "contestant"
+    assert call["started"] == started and call["seconds"] >= 1.5
+    assert call["input_tokens"] == 120 and call["output_tokens"] == 30
+    assert call["model"] == "fake" and call["outcome"] == "ok" and call["retries"] == 1
+
+
+def test_recorder_keeps_calls_in_order(monkeypatch):
+    monkeypatch.setattr(recorder, "CALLS", [])
+    recorder.record("mystery", "interrogate", time.time(), 1, 1, "fake")
+    recorder.record("mystery", "judge", time.time(), 1, 1, "fake", outcome="error")
+    assert [c["step"] for c in recorder.CALLS] == ["interrogate", "judge"]
+    assert recorder.CALLS[1]["outcome"] == "error"
+
+
+def test_env_example_lists_names_with_no_values():
+    lines = [l.strip() for l in (ROOT / ".env.example").read_text().splitlines()]
+    settings = [l for l in lines if l and not l.startswith("#")]
+    names = {l.split("=")[0] for l in settings}
+    assert {"LLM_PROVIDER", "LLM_MODEL", "LLM_API_KEY", "LLM_BASE_URL"} <= names
+    assert all(l.endswith("=") for l in settings), "every setting must have no value"
+
+
+def test_git_ignores_env():
+    result = subprocess.run(["git", "check-ignore", "-q", ".env"], cwd=ROOT)
+    assert result.returncode == 0
+    tracked = subprocess.run(["git", "ls-files", ".env"], cwd=ROOT, capture_output=True, text=True)
+    assert tracked.stdout.strip() == ""
