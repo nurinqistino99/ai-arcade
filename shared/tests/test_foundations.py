@@ -142,3 +142,38 @@ def test_git_ignores_env():
     assert result.returncode == 0
     tracked = subprocess.run(["git", "ls-files", ".env"], cwd=ROOT, capture_output=True, text=True)
     assert tracked.stdout.strip() == ""
+
+
+@pytest.fixture
+def two_providers(monkeypatch):
+    monkeypatch.setenv("LLM_PROVIDER", "openai")
+    monkeypatch.setenv("LLM_MODEL", "default-model")
+    monkeypatch.setenv("LLM_API_KEY", "default-key")
+    for name in ("MODEL", "PROVIDER", "API_KEY", "BASE_URL"):
+        monkeypatch.delenv(f"{name}_QUIZ_JOKER", raising=False)
+
+
+def test_a_role_with_no_overrides_uses_the_defaults(two_providers):
+    s = arcade.role_settings("quiz_joker")
+    assert (s["LLM_PROVIDER"], s["LLM_MODEL"], s["LLM_API_KEY"]) == ("openai", "default-model", "default-key")
+
+
+def test_a_role_can_use_another_provider_and_key(two_providers, monkeypatch):
+    monkeypatch.setenv("PROVIDER_QUIZ_JOKER", "second-provider")
+    monkeypatch.setenv("MODEL_QUIZ_JOKER", "joker-model")
+    monkeypatch.setenv("API_KEY_QUIZ_JOKER", "second-key")
+    s = arcade.role_settings("quiz_joker")
+    assert (s["LLM_PROVIDER"], s["LLM_MODEL"], s["LLM_API_KEY"]) == ("second-provider", "joker-model", "second-key")
+    assert arcade.role_settings("quiz_rookie")["LLM_PROVIDER"] == "openai", "other roles keep the default"
+
+
+def test_one_role_can_stay_fake_while_the_default_is_real(two_providers, monkeypatch):
+    monkeypatch.setenv("PROVIDER_QUIZ_JOKER", "fake")
+    assert arcade.is_fake("quiz_joker") and not arcade.is_fake("quiz_rookie")
+
+
+def test_practice_question_writer_does_not_repeat_listed_questions():
+    first = json.loads(fake_model.fake_reply("quiz", "quiz_writer"))
+    second = json.loads(fake_model.fake_reply("quiz", "quiz_writer", f"Already asked:\n- {first['question']}"))
+    assert first["question"] != second["question"]
+    assert len(first["options"]) == 4 and first["correct"] == 0

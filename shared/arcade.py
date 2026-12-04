@@ -22,8 +22,20 @@ def llm_settings():
     return {name: setting(name, default) for name, default in DEFAULTS.items()}
 
 
-def is_fake():
-    return llm_settings()["LLM_PROVIDER"].lower() == "fake"
+ROLE_OVERRIDES = {"LLM_PROVIDER": "PROVIDER", "LLM_API_KEY": "API_KEY", "LLM_BASE_URL": "BASE_URL"}
+
+
+def role_settings(role=None):
+    settings = llm_settings()
+    if role:
+        for name, prefix in ROLE_OVERRIDES.items():
+            settings[name] = setting(f"{prefix}_{role.upper()}", "") or settings[name]
+    settings["LLM_MODEL"] = model_name(role)
+    return settings
+
+
+def is_fake(role=None):
+    return role_settings(role)["LLM_PROVIDER"].lower() == "fake"
 
 
 def model_name(role=None):
@@ -35,24 +47,24 @@ def model_name(role=None):
 
 
 def langchain_model(game, role=None, timeout=30):
-    if is_fake():
+    if is_fake(role):
         import itertools
         from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
         from langchain_core.messages import AIMessage
         from fake_model import fake_reply
         return GenericFakeChatModel(messages=itertools.cycle([AIMessage(content=fake_reply(game))]))
     from langchain.chat_models import init_chat_model
-    s = llm_settings()
-    return init_chat_model(model_name(role), model_provider=s["LLM_PROVIDER"], api_key=s["LLM_API_KEY"] or None,
+    s = role_settings(role)
+    return init_chat_model(s["LLM_MODEL"], model_provider=s["LLM_PROVIDER"], api_key=s["LLM_API_KEY"] or None,
                            base_url=s["LLM_BASE_URL"] or None, timeout=timeout)
 
 
 def crewai_llm(game, role=None, temperature=None, timeout=60):
-    if is_fake():
+    if is_fake(role):
         return practice_crewai_llm(game, role)
     from crewai import LLM
-    s = llm_settings()
-    return LLM(model=model_name(role), provider=s["LLM_PROVIDER"], api_key=s["LLM_API_KEY"] or None,
+    s = role_settings(role)
+    return LLM(model=s["LLM_MODEL"], provider=s["LLM_PROVIDER"], api_key=s["LLM_API_KEY"] or None,
                base_url=s["LLM_BASE_URL"] or None, temperature=temperature, timeout=timeout)
 
 
@@ -78,6 +90,34 @@ def practice_crewai_llm(game, role=None, answer=None, seen=None):
             return 8192
 
     return PracticeLLM(model="fake")
+
+
+def adk_model(game, role=None, timeout=60):
+    if is_fake(role):
+        return practice_adk_model(game, role)
+    from google.adk.models.lite_llm import LiteLlm
+    s = role_settings(role)
+    return LiteLlm(model=f"{s['LLM_PROVIDER']}/{s['LLM_MODEL']}", api_key=s["LLM_API_KEY"] or None,
+                   api_base=s["LLM_BASE_URL"] or None, timeout=timeout)
+
+
+def practice_adk_model(game, role=None, answer=None, seen=None):
+    from google.adk.models.base_llm import BaseLlm
+    from google.adk.models.llm_response import LlmResponse
+    from google.genai import types
+    from fake_model import fake_reply
+    reply = answer or (lambda prompt: fake_reply(game, role, prompt))
+
+    class PracticeLlm(BaseLlm):
+        async def generate_content_async(self, llm_request, stream=False):
+            parts = [part.text for content in llm_request.contents for part in (content.parts or []) if part.text]
+            instruction = llm_request.config.system_instruction if llm_request.config else ""
+            prompt = "\n".join([str(instruction or ""), *parts])
+            if seen is not None:
+                seen.append(prompt)
+            yield LlmResponse(content=types.Content(role="model", parts=[types.Part(text=reply(prompt))]))
+
+    return PracticeLlm(model="fake")
 
 
 def from_gateway(x_internal_secret: str = Header(default=""), x_player_id: str = Header(default="")):
