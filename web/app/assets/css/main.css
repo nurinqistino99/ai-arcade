@@ -1,0 +1,79 @@
+@import "tailwindcss";
+
+/* Design tokens from docs/UI_BRIEF.md: midnight navy, electric purple, neon blue, cyan and magenta,
+   plus one accent per game. Phase 17 adds the full Arcadia World look on top of these. */
+@theme {
+  --color-night: #0b1026;
+  --color-night-2: #131a3a;
+  --color-purple: #8b5cf6;
+  --color-neon: #3b82f6;
+  --color-cyan: #22d3ee;
+  --color-magenta: #e879f9;
+  --color-mansion: #a78bfa;
+  --color-kitchen: #fb923c;
+  --color-quiz: #facc15;
+  --font-display: "Baloo 2", "Nunito", "Trebuchet MS", system-ui, sans-serif;
+  --font-sans: "Inter", "Segoe UI", system-ui, sans-serif;
+}
+
+html {
+  background: radial-gradient(ellipse at top, #1e1b4b 0%, var(--color-night) 60%);
+  color: #e5e7eb;
+  font-size: 17px; /* body text at least 16px for every age */
+  min-height: 100%;
+}
+
+body {
+  font-family: var(--font-sans);
+  min-height: 100vh;
+}
+
+h1, h2, h3 {
+  font-family: var(--font-display);
+}
+
+/* A glass panel: soft blur, gentle glow, rounded corners. */
+.glass {
+  background: rgb(19 26 58 / 0.72);
+  border: 1px solid rgb(139 92 246 / 0.35);
+  border-radius: 1.25rem;
+  box-shadow: 0 0 24px rgb(139 92 246 / 0.18);
+  backdrop-filter: blur(10px);
+}
+
+/* Buttons and inputs: at least 44px tall for touch, and a clear focus ring for keyboards. */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0.5rem 1.25rem;
+  border-radius: 0.9rem;
+  font-weight: 700;
+  background: linear-gradient(90deg, var(--color-purple), var(--color-neon));
+  color: white;
+  transition: transform 150ms, box-shadow 150ms;
+}
+.btn:hover { box-shadow: 0 0 18px rgb(34 211 238 / 0.45); }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; box-shadow: none; }
+.btn-quiet { background: rgb(255 255 255 / 0.08); border: 1px solid rgb(255 255 255 / 0.15); }
+
+.field {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.5rem 0.8rem;
+  border-radius: 0.75rem;
+  background: rgb(11 16 38 / 0.8);
+  border: 1px solid rgb(255 255 255 / 0.2);
+  color: white;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-cyan);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

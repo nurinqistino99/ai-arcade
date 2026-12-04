@@ -1,0 +1,25 @@
+import tailwindcss from '@tailwindcss/vite'
+
+export default defineNuxtConfig({
+  compatibilityDate: '2026-12-01',
+  devtools: { enabled: false },
+  // Runs in the browser only: every screen needs the player's sign-in cookie, which the /api forwarder passes on.
+  ssr: false,
+  css: ['~/assets/css/main.css'],
+  vite: { plugins: [tailwindcss()] },
+  runtimeConfig: {
+    // Server-only: where the gateway is. Set NUXT_GATEWAY_URL to change it. Never sent to the browser.
+    gatewayUrl: 'http://127.0.0.1:8300',
+  },
+  app: {
+    head: {
+      title: 'AI Arcade',
+      htmlAttrs: { lang: 'en' },
+      meta: [{ name: 'viewport', content: 'width=device-width, initial-scale=1' }],
+    },
+  },
+  routeRules: {
+    // Pages show personal data, so no browser or proxy keeps a copy.
+    '/**': { headers: { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-frame-options': 'DENY' } },
+  },
+})

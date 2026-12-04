@@ -109,3 +109,15 @@ Found by the scan: `/health` and a few other answers had no `no-store`; fixed wi
 `SECURITY.md` has the Caddy version table and what each protection is checked by.
 Still to do: install Caddy 2.11.9+ in `tools\` and Wireshark (with Npcap loopback), then the two captures (HTTP readable, HTTPS not) into SECURITY.md.
 Tests: gateway 158 passed.
+
+## Phase 11: The website (working version, Nuxt 4)
+
+Built in `web/`: sign in, create account (with the "18 or older, or a parent or guardian said yes" tick), forgot and reset password, the 2D game picker (which games are running, and the top 3 of each board), one page for each game, and the leaderboards. The 3D lobby, avatars, music and the rest of docs/UI_BRIEF.md wait for Phase 17.
+How it works: the browser only ever calls its own `/api/...`. `web/server/api/[...path].ts` passes the call to the gateway (`127.0.0.1:8300`) if `allowedPath()` says it is one of the areas the page needs (health, auth, me, account, games, leaderboard); anything else is 404 before it leaves. It passes on only the body, the cookie and the content type, and adds the player's address in `X-Forwarded-For`. The gateway believes that address only from 127.0.0.1 (`TRUSTED_PROXIES` in `start_gateway.ps1`), so each player gets their own rate limit. The gateway's refresh cookie has `Path=/auth`; `pageCookie()` changes it to `/api/auth` so the browser sends it to `/api/auth/refresh`.
+The page never decides anything: the quiz countdown is only a display (the server timed the question), the mystery's "won" and the kitchen's "served" come from the game's answer, and the leaderboard order comes from the gateway. Errors all show in one banner; for "too many tries" it counts down the `Retry-After` seconds.
+Sign-in lasts 15 minutes; `useApi()` renews it once with the refresh cookie when a call gets 401, so a player is not signed out between games. Each game page remembers the game ID, so going back to the picker and returning carries on the same game.
+Something I learned: on Windows, vitest found no tests when the folder path started with a small `c:` (it loaded itself twice); running it from PowerShell (`C:\...`) works.
+Checked: through `http://127.0.0.1:3100/api` a new account registered, signed in (cookies on `/` and `/api/auth`, `no-store`), `/me`, refresh, leaderboard, health, sign out, then `/me` was 401; a made-up path was 404; every page answers with `no-store` and `X-Frame-Options: DENY`.
+Run: `scripts\start_all.ps1` in one window, `scripts\start_web.ps1` in another, then open http://localhost:3100.
+Tests: `web/tests`, 26 passed (`npm test`); type check passed (`npx vue-tsc --noEmit -p .nuxt/tsconfig.app.json`).
+Done when: passed (checked by me in the browser, 2026-12-04): registered, signed in, played all three games and went back to the picker without being signed out.
