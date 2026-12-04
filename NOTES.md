@@ -86,3 +86,17 @@ My ranking rules and what points/effort mean are in README.md.
 Practice mode: the practice fact checker used to always pick option 0, so after shuffling most practice rounds were "disputed". The practice panel now knows the answers to its own six practice questions (fact checker and professor right, rookie first option, joker last). Only the fake model changed.
 Checked for real with all four services: one game of each through the gateway, and each result appeared on its own board.
 Tests: gateway 154 passed on SQLite and on PostgreSQL (a separate `arcade_test` database, so the tests never wipe my real data); the brief's four tests are in `gateway/tests/test_results.py`. Game reports: mystery 51, kitchen 86, quiz 67.
+
+## Phase 9: Connect the real model
+
+I filled in `.env` myself (LLM_PROVIDER, LLM_MODEL, LLM_API_KEY, and LLM_REASONING_EFFORT=none). No code had a model name in it, so switching from the practice model needed only `.env` and a restart.
+Played with the real model:
+- Midnight Mansion: the suspects answered in character with new words each time (Lily: "I was at the dinner table taking photos with my flash during the blackout!"), the clues still came from code, the case files quoted the police note, and the accusation (Agnes, spare silver key ring) was judged "won" by code and reached the leaderboard.
+- Fridge Wars: with my shellfish allergy, "udang" was set aside, the chef cooked garlic egg fried rice, the allergy check passed, the critic gave 7/10, so code served it and it reached the leaderboard.
+- Quiz Showdown: 5 rounds on "Malaysia" (capital, currency, Petronas Twin Towers, George Town, national flower). The fact checker agreed with the writer's key every round, so no round was disputed, and code scored each pick.
+Problems the real model showed, each fixed with a test first:
+1. `.env` was read but LLM_PROVIDER stayed "fake": a hidden BOM mark at the start of the file can hide the first line, so `.env` is now read with "utf-8-sig". (Also: a `$env:` setting typed in a PowerShell window wins over `.env` until the window is closed.)
+2. The kitchen refused a safe dish: the chef sometimes writes "shellfish-free" or "no shrimp", and the whole-recipe check saw the word. The check now ignores clear "not in it" phrases only (no X, without X, free of X, X-free); any other mention still refuses. The chef is also asked not to mention allergy foods.
+3. The quiz writer failed: my model is a reasoning model and only takes temperature 1 while it reasons. LiteLLM now leaves out settings a model cannot take (`drop_params`), and `LLM_REASONING_EFFORT=none` in `.env` turns reasoning off so each agent's temperature is used.
+What I noticed: with a strong model the "careless rookie" still answered every question right; the persona changes how Zippy talks more than what Zippy knows. The model writes the words; the scoreboard is still decided by code.
+Tip: `start_all.ps1` opens the three games in minimised windows; they must stay open.

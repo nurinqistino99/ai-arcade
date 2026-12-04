@@ -22,8 +22,8 @@ if ($busy) {
 foreach ($name in $games.Keys) {
     $dir = Join-Path $root $name
     $port = $games[$name]
-    # A new window inherits this window's settings, including INTERNAL_SECRET.
-    Start-Process powershell -ArgumentList "-NoExit", "-Command",
+    # A new, minimised window. It inherits this window's settings, including INTERNAL_SECRET. Keep it open: it is the game.
+    Start-Process powershell -WindowStyle Minimized -ArgumentList "-NoExit", "-Command",
         "`$host.UI.RawUI.WindowTitle = 'AI Arcade: $name ($port)'; Set-Location '$dir'; .\.venv\Scripts\python.exe -m uvicorn main:app --host 127.0.0.1 --port $port"
 }
 
