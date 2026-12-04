@@ -25,3 +25,12 @@ Forgot password stores only the SHA-256 of a `token_urlsafe(32)` token with a 30
 Reused from SupportDesk_Case1/accounts.py: the DUMMY hash for equal timing, `token_urlsafe(32)` reset tokens stored only as a hash, constant-time comparison. Changed: scrypt to Argon2 (`argon2-cffi`); the advisory lock is replaced by the unique indexes and the atomic "used_at IS NULL" update.
 The reset link puts the token after `#` (a URL fragment), which the browser never sends to a server, so it stays out of server logs.
 Tests: `gateway/tests`, 56 passed on SQLite and on PostgreSQL in Docker. Run with `cd gateway; .venv\Scripts\python -m pytest`.
+
+## Phase 3: JWT and rate limits (draft)
+
+Think first: a JWT is a signed note that says who I am; anyone can read it but nobody can change it without breaking the signature. It does not limit how often I call, so a separate rate limiter in Redis does that, on the server, because anything in the page can be skipped by a script.
+`security.py` makes a 15-minute access token (sub, iat, exp, jti, role, ver) signed with HS256 and a secret of at least 32 bytes, accepts only HS256 (so "none" and forged tokens fail), and puts it in an HttpOnly, Secure, SameSite cookie. The 7-day refresh token is stored only as a hash and is rotated on every use; if an old one comes back, the whole family is ended as theft.
+Sign out puts the token's `jti` on a cancelled list in Redis until it would expire anyway; sign-out-everywhere, password reset and password change add 1 to `token_version`, so every older token (access and refresh) fails.
+`limits.py` keeps a sliding window per rule in a Redis sorted set (sign-in by IP + email, sign-up and forgot by IP, game actions by player ID) and answers 429 with Retry-After; the email is hashed before it goes into a Redis key. X-Forwarded-For is believed only from an address in TRUSTED_PROXIES. A daily counter per player caps model actions.
+Reused ideas: `login_sessions` and `failed_logins` from SupportDesk_Case1/accounts.py, moved to JWT and Redis.
+Tests: 94 passed (SQLite and PostgreSQL); the limiter was also checked against real Redis: the 6th sign-in gets 429, Retry-After 900.

@@ -6,13 +6,42 @@ os.environ["DATABASE_URL"] = os.environ.get("TEST_DATABASE_URL") or \
     "sqlite:///" + (Path(tempfile.mkdtemp()) / "test.db").as_posix()
 os.environ["LLM_PROVIDER"] = "fake"
 os.environ.pop("LLM_API_KEY", None)
+os.environ["JWT_SECRET"] = "test-only-secret-" + "x" * 40
+os.environ["REDIS_URL"] = "redis://127.0.0.1:1/0"
+os.environ["TRUSTED_PROXIES"] = ""
 
+import fakeredis
 import pytest
+from fastapi.testclient import TestClient
 
 import db
+import limits
 import mailer
 
 PASSWORD = "Correct-Horse-42"
+SIGN_UP = {"email": "nurin@example.com", "username": "nurin", "password": PASSWORD, "password_again": PASSWORD}
+
+
+class Clock:
+    def __init__(self):
+        self.now = 1_800_000_000.0
+
+    def __call__(self):
+        return self.now
+
+
+@pytest.fixture(autouse=True)
+def fake_redis(monkeypatch):
+    server = fakeredis.FakeRedis(decode_responses=True)
+    monkeypatch.setattr(limits, "client", server)
+    return server
+
+
+@pytest.fixture
+def clock(monkeypatch):
+    fake = Clock()
+    monkeypatch.setattr(limits, "clock", fake)
+    return fake
 
 
 @pytest.fixture
@@ -28,3 +57,18 @@ def outbox(monkeypatch):
     sent = []
     monkeypatch.setattr(mailer, "send", lambda to, subject, body: sent.append({"to": to, "subject": subject, "body": body}))
     return sent
+
+
+@pytest.fixture
+def client(session):
+    import main
+    with TestClient(main.app, base_url="https://testserver") as c:
+        yield c
+
+
+@pytest.fixture
+def signed_in(client):
+    client.post("/auth/register", json=SIGN_UP)
+    response = client.post("/auth/login", json={"email": SIGN_UP["email"], "password": PASSWORD})
+    assert response.status_code == 200
+    return client
