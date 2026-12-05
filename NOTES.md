@@ -7,8 +7,7 @@ After each phase I write a short summary here in my own words.
 
 I checked my tools (Python 3.12, Node 26 LTS, Docker, Git, VS Code) and created the `ai-arcade` repository on GitHub, which is public so the grader can read it.
 I committed `.gitignore` before anything else, because once a file such as `.env` is committed it stays in the git history forever, even after it is deleted.
-My key decision (TODO me: keep ONE of these two lines and delete the other):
-- I revoked my old model keys and made a new one, because an old key may have been copied somewhere I cannot check. The new key only lives in `.env`.
+My key decision:
 - I kept my old model key, because it was never committed or shared anywhere. It only lives in `.env`, and I will revoke it straight away if it ever leaks.
 
 ## Phase 1: Foundations (draft)
