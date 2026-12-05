@@ -17,6 +17,8 @@ export default defineNuxtConfig({
     gatewayUrl: 'http://127.0.0.1:8300',
   },
   app: {
+    // A short fade between pages (stopped by the Motion setting and "reduce motion", see main.css).
+    pageTransition: { name: 'page', mode: 'out-in' },
     head: {
       title: 'AI Arcade',
       htmlAttrs: { lang: 'en' },

@@ -194,6 +194,11 @@ h1, h2, h3, .font-display {
   @keyframes float { 50% { transform: translateY(-10px); } }
 }
 
+/* ---------- page change ---------- */
+
+.page-enter-active, .page-leave-active { transition: opacity 200ms, transform 200ms; }
+.page-enter-from, .page-leave-to { opacity: 0; transform: translateY(8px); }
+
 /* ---------- keyboard and motion ---------- */
 
 :focus-visible {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { STATIONS, attemptText, stationOf } from '~/utils/kitchen'
+import { STATIONS, attemptText, lastLineFor, stationOf } from '~/utils/kitchen'
 
 const { allergens, order, problem, busy, load, place, newOrder } = useKitchen()
 const form = reactive({ fridge: '', allergies: [] as string[], servings: 2 })
@@ -80,6 +80,8 @@ function cook() {
           <p class="font-bold">{{ station.name }}</p>
           <p class="hint">{{ station.place }}</p>
           <p v-if="working === station.id" class="text-accent font-bold">● Working</p>
+          <p v-if="lastLineFor(order.progress ?? [], station.id)" class="text-sm mt-1">“{{ lastLineFor(order.progress ?? [], station.id) }}”</p>
+          <p v-else class="hint text-sm mt-1">Not reported yet</p>
         </div>
       </div>
 
@@ -126,6 +128,13 @@ function cook() {
         </div>
         <p class="mt-3"><strong>⭐ Critic says:</strong> {{ dish.comment }}</p>
         <p><strong>🥗 Nutrition tip:</strong> {{ dish.nutrition.tip }}</p>
+        <p v-if="dish.improvement"><strong>💡 To do better:</strong> {{ dish.improvement }}</p>
+        <div v-if="order.rounds?.length" class="mt-3">
+          <h3 class="font-bold text-accent">Every try</h3>
+          <ol class="flex flex-wrap gap-2 mt-1">
+            <li v-for="round in order.rounds" :key="round.attempt" class="badge">Try {{ round.attempt }}: {{ round.score }}/10</li>
+          </ol>
+        </div>
       </article>
 
       <div v-if="order.status !== 'running'" class="flex flex-wrap gap-3">

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Board, GameName, Health, Problem } from '~/types'
 
-// Arcadia World, the 2D lobby: three portals. Each shows whether its game is running (from /health/games)
+// Arcadia World: the walkable plaza (ArcadiaPlaza), then the same three portals as simple cards. Each shows whether its game is running (from /health/games)
 // and a hologram of the top 3 on its real leaderboard. No rows are made up: an empty board says so.
 const { call } = useApi()
 const { me } = useSession()
@@ -39,6 +39,9 @@ const running = (id: GameName) => !health.value || health.value[id] === 'up'
     </div>
 
     <ProblemBanner :problem="problem" />
+
+    <ArcadiaPlaza :health="health" class="mb-6" />
+    <h2 class="font-display text-2xl font-bold mb-3 text-center">Or pick a portal card</h2>
 
     <div class="grid gap-5 md:grid-cols-3">
       <article v-for="game in GAMES" :key="game.id" class="card card-pick flex flex-col gap-3 text-center" :data-game="game.id">

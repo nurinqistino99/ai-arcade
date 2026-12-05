@@ -62,5 +62,15 @@ const WORDS: Record<string, { wins: string; points: string; effort: string }> = 
       </article>
     </div>
     <p class="hint">Only finished games are counted. A game left half-way is not on your profile or the leaderboards.</p>
+    <div class="grid gap-4 md:grid-cols-2">
+      <div class="glass p-5">
+        <h2 class="font-display text-xl font-bold">🕘 Recent games</h2>
+        <p class="hint mt-1">Coming soon: the server keeps your totals, not a list of each game yet.</p>
+      </div>
+      <div class="glass p-5">
+        <h2 class="font-display text-xl font-bold">🏅 Achievements</h2>
+        <p class="hint mt-1">Coming soon: the server does not track achievements yet, so none are shown (no made-up badges).</p>
+      </div>
+    </div>
   </section>
 </template>

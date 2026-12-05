@@ -49,6 +49,13 @@ async function submit() {
 
 // The welcome screen first; the form opens with ENTER ARCADE (straight away when coming back from another page).
 const entered = ref(Boolean(route.query.next))
+const showPassword = ref(false)
+
+const PROMO = [
+  { id: 'mystery', line: 'Uncover hidden secrets. Interrogate suspects. Solve the mystery.', tech: 'Built with LangChain and LangGraph' },
+  { id: 'kitchen', line: 'Inspect your ingredients. Create extraordinary recipes. Impress the AI critic.', tech: 'Built with CrewAI' },
+  { id: 'quiz', line: 'Test your knowledge. Challenge AI contestants. Become the champion.', tech: 'Built with Google ADK' },
+]
 
 // Live ticks while typing a new password. For comfort only: the gateway checks the real rules again.
 const rules = computed(() => [
@@ -81,14 +88,23 @@ function switchTo(next: typeof mode.value) {
     <h1 class="glow-title font-display text-6xl sm:text-7xl font-extrabold leading-none my-3">
       <span class="text-cyan">AI</span> <span class="text-magenta">ARCADE</span>
     </h1>
-    <p class="text-xl text-lilac mb-6">Enter the World of Intelligence.</p>
+    <p class="text-xl text-lilac">ENTER THE WORLD OF INTELLIGENCE.</p>
+    <p class="max-w-xl mt-2 mb-6">Three worlds, three challenges, one arcade. Solve a mystery with AI suspects, cook with an AI
+      kitchen crew, and race AI contestants in a quiz show.</p>
 
-    <button v-if="!entered" class="btn btn-lg relative" @click="entered = true">ENTER ARCADE</button>
-    <ul v-if="!entered" class="grid gap-3 sm:grid-cols-3 mt-8 max-w-3xl w-full text-left relative">
-      <li class="card" data-game="mystery"><strong class="text-accent">🔍 Midnight Mansion</strong><br>Question suspects, solve the case.</li>
-      <li class="card" data-game="kitchen"><strong class="text-accent">🍳 Fridge Wars</strong><br>An AI crew cooks your leftovers.</li>
-      <li class="card" data-game="quiz"><strong class="text-accent">🎤 Quiz Showdown</strong><br>Race three AI contestants.</li>
+    <div v-if="!entered" class="flex flex-wrap justify-center gap-3 relative">
+      <button class="btn btn-lg" @click="entered = true">ENTER ARCADE</button>
+      <a href="#games" class="btn btn-lg btn-quiet">EXPLORE THE GAMES</a>
+    </div>
+    <ul v-if="!entered" id="games" class="grid gap-4 sm:grid-cols-3 mt-10 max-w-4xl w-full text-left relative scroll-mt-4">
+      <li v-for="item in PROMO" :key="item.id" class="card card-pick flex flex-col gap-2" :data-game="item.id">
+        <p class="text-5xl float" aria-hidden="true">{{ gameById(item.id)!.icon }}</p>
+        <h2 class="font-display text-2xl font-extrabold text-accent">{{ gameById(item.id)!.title }}</h2>
+        <p>{{ item.line }}</p>
+        <p class="hint mt-auto">{{ item.tech }}</p>
+      </li>
     </ul>
+    <p v-if="!entered" class="font-display text-lilac tracking-[0.2em] mt-8">THREE WORLDS. THREE CHALLENGES. ONE ARCADE.</p>
 
     <div v-else class="glass relative w-full max-w-md p-6 text-left">
       <div class="flex gap-2 mb-4" role="tablist" aria-label="Account">
@@ -112,11 +128,16 @@ function switchTo(next: typeof mode.value) {
           <small class="hint font-normal">3 to 20 letters, numbers or underscore. Others see this on the leaderboards.</small>
         </label>
         <label v-if="mode !== 'forgot'" class="label">Password
-          <input v-model="form.password" class="field font-normal" type="password" required maxlength="256"
+          <span class="flex gap-2">
+          <input v-model="form.password" class="field font-normal" :type="showPassword ? 'text' : 'password'" required maxlength="256"
                  :autocomplete="mode === 'register' ? 'new-password' : 'current-password'" :minlength="mode === 'register' ? 10 : undefined">
+          <button type="button" class="btn btn-quiet px-3 font-normal" :aria-pressed="showPassword" @click="showPassword = !showPassword">
+            {{ showPassword ? 'Hide' : 'Show' }}<span class="sr-only"> password</span>
+          </button>
+          </span>
         </label>
         <label v-if="mode === 'register'" class="label">Password again
-          <input v-model="form.password_again" class="field font-normal" type="password" autocomplete="new-password" required maxlength="256">
+          <input v-model="form.password_again" class="field font-normal" :type="showPassword ? 'text' : 'password'" autocomplete="new-password" required maxlength="256">
         </label>
         <ul v-if="mode === 'register'" class="text-sm" aria-label="Password rules">
           <li v-for="rule in rules" :key="rule.text" :class="rule.met ? 'text-ok' : 'text-white/70'">

@@ -41,6 +41,7 @@ function toggleMusic() {
         <span class="text-cyan">AI</span> <span class="text-magenta">ARCADE</span>
       </NuxtLink>
       <NuxtLink v-if="me && onGamePage" to="/" class="btn btn-quiet">← Back to Arcadia</NuxtLink>
+      <NuxtLink v-if="!me && route.path !== '/login'" to="/login" class="btn ml-auto">Sign in / Register</NuxtLink>
       <template v-if="me">
         <div class="ml-auto flex items-center gap-2">
           <button class="btn btn-quiet px-3" :aria-pressed="prefs.music"
@@ -63,5 +64,24 @@ function toggleMusic() {
     <main id="main" class="flex-1 w-full max-w-6xl mx-auto px-3 pb-10">
       <slot />
     </main>
+    <footer class="glass m-3 p-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4 text-sm">
+      <div>
+        <p class="font-display text-lg font-extrabold"><span class="text-cyan">AI</span> <span class="text-magenta">ARCADE</span></p>
+        <p class="hint">Enter the World of Intelligence. A student project: three games played with AI characters.</p>
+      </div>
+      <div>
+        <p class="font-bold mb-1">The games</p>
+        <ul><li v-for="game in GAMES" :key="game.id">{{ game.icon }} {{ game.title }}</li></ul>
+      </div>
+      <div>
+        <p class="font-bold mb-1">Made with</p>
+        <p class="hint">Nuxt, FastAPI, LangChain + LangGraph, CrewAI, Google ADK. Fonts: Baloo 2 and Inter (OFL).</p>
+      </div>
+      <div class="flex flex-col items-start">
+        <p class="font-bold mb-1">About</p>
+        <NuxtLink to="/privacy" class="underline min-h-11 leading-[44px]">Privacy</NuxtLink>
+        <NuxtLink to="/terms" class="underline min-h-11 leading-[44px]">Terms</NuxtLink>
+      </div>
+    </footer>
   </div>
 </template>
