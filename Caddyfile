@@ -1,6 +1,7 @@
-# AI Arcade, Phase 10: HTTPS in front of the gateway. Needs Caddy 2.11.9 or newer (see SECURITY.md).
+# AI Arcade: HTTPS in front of the website. Needs Caddy 2.11.9 or newer (see SECURITY.md).
 # Start it with: powershell -ExecutionPolicy Bypass -File scripts\start_all.ps1 -Https
-# Phase 11 will point this at the Nuxt page instead; the page then talks to the gateway on the server side.
+# Caddy sends everything to the Nuxt page (3100); the page talks to the gateway on the server side.
+# The page believes the X-Forwarded-For address Caddy adds only because Caddy runs on this same computer.
 {
 	# No remote admin API: nobody can change this setup while it runs.
 	admin off
@@ -19,7 +20,7 @@ https://localhost:8443 {
 		-Server
 	}
 
-	reverse_proxy 127.0.0.1:8300
+	reverse_proxy 127.0.0.1:3100
 }
 
 # Plain HTTP only sends you to HTTPS.

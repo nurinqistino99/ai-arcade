@@ -1,7 +1,7 @@
 # Starts the whole arcade, each part in its own window: the three games, the gateway and the website.
 # This window stays free for your own commands. Stop everything with .\scripts\stop_all.ps1
 # All four share one INTERNAL_SECRET: from .env if you set one there, otherwise a new random one.
-# With -Https, Caddy (tools\caddy.exe, 2.11.9 or newer) also serves https://localhost:8443 in front of the gateway.
+# With -Https, Caddy (tools\caddy.exe, 2.11.9 or newer) also serves https://localhost:8443 in front of the website.
 param([switch]$Https)
 $ErrorActionPreference = "Stop"
 $MinCaddy = [version]"2.11.9"

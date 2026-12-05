@@ -5,7 +5,7 @@ follows section 4.4 of the brief.
 
 ## HTTPS with Caddy
 
-- Caddy runs in front of the gateway: `https://localhost:8443`. Plain `http://localhost:8080` only redirects to HTTPS.
+- Caddy runs in front of the website (which talks to the gateway on the server side): `https://localhost:8443`. Plain `http://localhost:8080` only redirects to HTTPS.
   The setup is in [Caddyfile](Caddyfile). Start it with `scripts\start_all.ps1 -Https`.
 - **Only `reverse_proxy` is used.** There is no `file_server`, `rewrite`, `php_fastcgi` or `file` matcher, and the admin
   API is off (`admin off`).
