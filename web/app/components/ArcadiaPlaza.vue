@@ -6,6 +6,7 @@ import { PORTAL_SPOTS, START, nearestPortal, step } from '~/utils/plaza'
 // The avatar walks with the arrow keys or A/D, or walks to where you click; standing at a portal lights it up
 // and Enter goes in. Decoration only: the games and their rules are on the server.
 const props = defineProps<{ health: Health | null }>()
+const emit = defineEmits<{ recheck: [] }>()
 const { avatar } = useAvatar()
 const { play } = useSound()
 const x = ref(START)
@@ -79,9 +80,8 @@ watch(here, (id) => { if (id) play('click') })
       <div v-if="here" class="glass p-3 text-center" :data-game="here">
         <p class="font-display text-xl font-extrabold text-accent">{{ game(here).icon }} {{ game(here).title }}</p>
         <p class="text-sm">{{ game(here).line }}</p>
-        <button class="btn btn-game mt-2" :disabled="!running(here)" @click="enter(here)">
-          {{ running(here) ? game(here).button : 'Closed right now' }}
-        </button>
+        <button v-if="running(here)" class="btn btn-game mt-2" @click="enter(here)">{{ game(here).button }}</button>
+        <button v-else class="btn btn-quiet mt-2" @click="emit('recheck')">Closed right now: check again</button>
       </div>
       <p v-else class="glass px-3 py-2 text-center text-sm">Walk to a portal to see what is inside.</p>
     </div>
