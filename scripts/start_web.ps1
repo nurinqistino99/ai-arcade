@@ -4,4 +4,5 @@ $ErrorActionPreference = "Stop"
 $web = Join-Path (Split-Path $PSScriptRoot -Parent) "web"
 Set-Location $web
 if (-not (Test-Path "node_modules")) { npm ci }
-npm run dev
+# --takeover: if Nuxt still remembers an old server on 3100, replace it instead of waiting for an answer.
+npm run dev -- --takeover
