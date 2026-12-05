@@ -114,3 +114,10 @@ Why these rules:
   player who reached the score earlier keeps the higher place.
 
 The boards are cached for 30 seconds. A new result, or a deleted account, clears the cache at once.
+
+## Music credits
+
+No music ships with the arcade yet, so the Music switch in Settings stays silent. To add music, put short CC0 or
+royalty-free loops in `web/public/audio/` (`lobby.mp3`, `mansion.mp3`, `kitchen.mp3`, `quiz.mp3`) and list each
+track here with its title, author, source link and licence. The sound effects are made by the browser and need no files.
+Fonts: Baloo 2 and Inter (SIL Open Font License 1.1), shipped inside the page through @fontsource.

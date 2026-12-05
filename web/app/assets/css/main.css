@@ -55,138 +55,144 @@ h1, h2, h3, .font-display {
   line-height: 1.15;
 }
 
-/* A neon title: the text glows softly in its own colour. */
-.glow-title {
-  text-shadow: 0 0 12px currentColor, 0 0 32px rgb(124 58 237 / 0.6);
+/* The shared pieces are in the components layer, so a Tailwind utility on an element (px-3, font-sans) can still
+   change one of them. */
+@layer components {
+  /* A neon title: the text glows softly in its own colour. */
+  .glow-title {
+    text-shadow: 0 0 12px currentColor, 0 0 32px rgb(124 58 237 / 0.6);
+  }
+
+  /* Each game's own accent. Put data-game="mystery" (or kitchen, quiz) on a page or card. */
+  :root { --accent: var(--color-cyan); }
+  [data-game="mystery"] { --accent: var(--color-mansion); }
+  [data-game="kitchen"] { --accent: var(--color-kitchen); }
+  [data-game="quiz"] { --accent: var(--color-quiz); }
+  .text-accent { color: var(--accent); }
+
+  /* ---------- surfaces ---------- */
+
+  /* A glass panel: soft blur, gentle glow, rounded corners. Never a bright white background. */
+  .glass {
+    background: rgb(19 26 58 / 0.72);
+    border: 1px solid rgb(124 58 237 / 0.4);
+    border-radius: 1.25rem;
+    box-shadow: 0 0 24px rgb(124 58 237 / 0.18), inset 0 1px 0 rgb(255 255 255 / 0.06);
+    backdrop-filter: blur(10px);
+  }
+
+  /* A card that can be picked: lifts and glows in its accent colour. */
+  .card {
+    background: rgb(19 26 58 / 0.78);
+    border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+    border-radius: 1.25rem;
+    padding: 1.25rem;
+    backdrop-filter: blur(10px);
+    transition: transform 200ms, box-shadow 200ms, border-color 200ms;
+  }
+  .card-pick:hover, .card-pick:focus-within, .card[aria-selected="true"] {
+    transform: translateY(-3px);
+    border-color: var(--accent);
+    box-shadow: 0 0 28px color-mix(in srgb, var(--accent) 40%, transparent);
+  }
+
+  /* A thin glowing line between sections. */
+  .neon-line {
+    height: 2px;
+    border: 0;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  }
+
+  /* ---------- buttons ---------- */
+
+  /* At least 44px tall for small fingers, bold words, white text on a dark-enough colour. */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    padding: 0.5rem 1.25rem;
+    border-radius: 0.9rem;
+    font-weight: 700;
+    background: linear-gradient(90deg, var(--color-purple), var(--color-neon));
+    color: white;
+    cursor: pointer;
+    transition: transform 150ms, box-shadow 150ms;
+  }
+  .btn:hover { box-shadow: 0 0 18px rgb(34 211 238 / 0.45); }
+  .btn:active { transform: scale(0.97); }
+  .btn:disabled, .btn[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; box-shadow: none; transform: none; }
+  .btn-quiet { background: rgb(255 255 255 / 0.08); border: 1px solid rgb(255 255 255 / 0.18); }
+  .btn-danger { background: var(--color-danger-bg); }
+  /* The game's own big button: dark text on the bright accent colour. */
+  .btn-game { background: var(--accent); color: var(--color-night); }
+  .btn-game:hover { box-shadow: 0 0 22px color-mix(in srgb, var(--accent) 60%, transparent); }
+  .btn-lg { min-height: 56px; padding: 0.75rem 2rem; font-size: 1.2rem; font-family: var(--font-display); letter-spacing: 0.04em; }
+
+  /* ---------- forms ---------- */
+
+  .label { display: block; font-weight: 600; margin-bottom: 0.25rem; }
+  .hint { font-size: 0.9rem; color: rgb(255 255 255 / 0.7); }
+  .field {
+    width: 100%;
+    min-height: 44px;
+    padding: 0.5rem 0.8rem;
+    border-radius: 0.75rem;
+    background: rgb(11 16 38 / 0.8);
+    border: 1px solid rgb(255 255 255 / 0.25);
+    color: white;
+  }
+  .field::placeholder { color: rgb(255 255 255 / 0.5); }
+  .field[aria-invalid="true"] { border-color: var(--color-danger); }
+
+  /* A pill to pick or show an item (ingredients, allergies, avatar parts). aria-pressed shows it is picked. */
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-height: 44px;
+    padding: 0.25rem 0.9rem;
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.07);
+    border: 1px solid rgb(255 255 255 / 0.2);
+    transition: box-shadow 150ms, border-color 150ms;
+  }
+  /* A chip can also wrap a hidden checkbox (allergies): it shows ticked and gets the focus ring from it. */
+  .chip:has(input:focus-visible) { outline: 3px solid var(--color-cyan); outline-offset: 2px; }
+  .chip[aria-pressed="true"], .chip:has(input:checked) {
+    border-color: var(--accent);
+    box-shadow: 0 0 14px color-mix(in srgb, var(--accent) 50%, transparent);
+  }
+  .chip[aria-pressed="true"]::before, .chip:has(input:checked)::before { content: "✔"; color: var(--accent); }
+
+  /* ---------- status ---------- */
+
+  /* A status badge: colour plus an icon plus a word (StatusBadge.vue fills them in). */
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.15rem 0.7rem;
+    border-radius: 999px;
+    font-weight: 700;
+    font-size: 0.95rem;
+    border: 1px solid currentColor;
+    background: color-mix(in srgb, currentColor 12%, transparent);
+  }
+
+  /* A loading placeholder: a soft light sweeps across. */
+  .skeleton {
+    border-radius: 0.75rem;
+    background: linear-gradient(90deg, rgb(255 255 255 / 0.05), rgb(255 255 255 / 0.13), rgb(255 255 255 / 0.05)) 0 0 / 200% 100%;
+    animation: sweep 1.6s linear infinite;
+  }
+  @keyframes sweep { to { background-position: -200% 0; } }
+
+  /* Decorations that float gently (slow: nothing on the page flashes more than 3 times a second). */
+  .float { animation: float 6s ease-in-out infinite; }
+  @keyframes float { 50% { transform: translateY(-10px); } }
 }
-
-/* Each game's own accent. Put data-game="mystery" (or kitchen, quiz) on a page or card. */
-:root { --accent: var(--color-cyan); }
-[data-game="mystery"] { --accent: var(--color-mansion); }
-[data-game="kitchen"] { --accent: var(--color-kitchen); }
-[data-game="quiz"] { --accent: var(--color-quiz); }
-.text-accent { color: var(--accent); }
-
-/* ---------- surfaces ---------- */
-
-/* A glass panel: soft blur, gentle glow, rounded corners. Never a bright white background. */
-.glass {
-  background: rgb(19 26 58 / 0.72);
-  border: 1px solid rgb(124 58 237 / 0.4);
-  border-radius: 1.25rem;
-  box-shadow: 0 0 24px rgb(124 58 237 / 0.18), inset 0 1px 0 rgb(255 255 255 / 0.06);
-  backdrop-filter: blur(10px);
-}
-
-/* A card that can be picked: lifts and glows in its accent colour. */
-.card {
-  background: rgb(19 26 58 / 0.78);
-  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
-  border-radius: 1.25rem;
-  padding: 1.25rem;
-  backdrop-filter: blur(10px);
-  transition: transform 200ms, box-shadow 200ms, border-color 200ms;
-}
-.card-pick:hover, .card-pick:focus-within, .card[aria-selected="true"] {
-  transform: translateY(-3px);
-  border-color: var(--accent);
-  box-shadow: 0 0 28px color-mix(in srgb, var(--accent) 40%, transparent);
-}
-
-/* A thin glowing line between sections. */
-.neon-line {
-  height: 2px;
-  border: 0;
-  background: linear-gradient(90deg, transparent, var(--accent), transparent);
-}
-
-/* ---------- buttons ---------- */
-
-/* At least 44px tall for small fingers, bold words, white text on a dark-enough colour. */
-.btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  min-height: 44px;
-  padding: 0.5rem 1.25rem;
-  border-radius: 0.9rem;
-  font-weight: 700;
-  background: linear-gradient(90deg, var(--color-purple), var(--color-neon));
-  color: white;
-  cursor: pointer;
-  transition: transform 150ms, box-shadow 150ms;
-}
-.btn:hover { box-shadow: 0 0 18px rgb(34 211 238 / 0.45); }
-.btn:active { transform: scale(0.97); }
-.btn:disabled, .btn[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; box-shadow: none; transform: none; }
-.btn-quiet { background: rgb(255 255 255 / 0.08); border: 1px solid rgb(255 255 255 / 0.18); }
-.btn-danger { background: var(--color-danger-bg); }
-/* The game's own big button: dark text on the bright accent colour. */
-.btn-game { background: var(--accent); color: var(--color-night); }
-.btn-game:hover { box-shadow: 0 0 22px color-mix(in srgb, var(--accent) 60%, transparent); }
-.btn-lg { min-height: 56px; padding: 0.75rem 2rem; font-size: 1.2rem; font-family: var(--font-display); letter-spacing: 0.04em; }
-
-/* ---------- forms ---------- */
-
-.label { display: block; font-weight: 600; margin-bottom: 0.25rem; }
-.hint { font-size: 0.9rem; color: rgb(255 255 255 / 0.7); }
-.field {
-  width: 100%;
-  min-height: 44px;
-  padding: 0.5rem 0.8rem;
-  border-radius: 0.75rem;
-  background: rgb(11 16 38 / 0.8);
-  border: 1px solid rgb(255 255 255 / 0.25);
-  color: white;
-}
-.field::placeholder { color: rgb(255 255 255 / 0.5); }
-.field[aria-invalid="true"] { border-color: var(--color-danger); }
-
-/* A pill to pick or show an item (ingredients, allergies, avatar parts). aria-pressed shows it is picked. */
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  min-height: 44px;
-  padding: 0.25rem 0.9rem;
-  border-radius: 999px;
-  background: rgb(255 255 255 / 0.07);
-  border: 1px solid rgb(255 255 255 / 0.2);
-  transition: box-shadow 150ms, border-color 150ms;
-}
-.chip[aria-pressed="true"] {
-  border-color: var(--accent);
-  box-shadow: 0 0 14px color-mix(in srgb, var(--accent) 50%, transparent);
-}
-.chip[aria-pressed="true"]::before { content: "✔"; color: var(--accent); }
-
-/* ---------- status ---------- */
-
-/* A status badge: colour plus an icon plus a word (StatusBadge.vue fills them in). */
-.badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0.15rem 0.7rem;
-  border-radius: 999px;
-  font-weight: 700;
-  font-size: 0.95rem;
-  border: 1px solid currentColor;
-  background: color-mix(in srgb, currentColor 12%, transparent);
-}
-
-/* A loading placeholder: a soft light sweeps across. */
-.skeleton {
-  border-radius: 0.75rem;
-  background: linear-gradient(90deg, rgb(255 255 255 / 0.05), rgb(255 255 255 / 0.13), rgb(255 255 255 / 0.05)) 0 0 / 200% 100%;
-  animation: sweep 1.6s linear infinite;
-}
-@keyframes sweep { to { background-position: -200% 0; } }
-
-/* Decorations that float gently (slow: nothing on the page flashes more than 3 times a second). */
-.float { animation: float 6s ease-in-out infinite; }
-@keyframes float { 50% { transform: translateY(-10px); } }
 
 /* ---------- keyboard and motion ---------- */
 

@@ -1,0 +1,21 @@
+import { describe, expect, it } from 'vitest'
+import { attemptText, stationOf } from '../app/utils/kitchen'
+
+// The four stations light up from the job's own progress lines (kitchen/flow.py). The page decides nothing.
+describe('stationOf: which station is working', () => {
+  it.each([
+    ['Inspector: 4 usable, 1 set aside.', 'pantry'],
+    ['Chef: cooking attempt 2 of 3.', 'stove'],
+    ['Allergy check: passed.', 'counter'],
+    ['Critic: 8/10.', 'judge'],
+    ['Served!', null],
+  ])('%s -> %s', (line, station) => expect(stationOf(line)).toBe(station))
+  it('nothing is lit before the first line', () => expect(stationOf(undefined)).toBe(null))
+})
+
+describe('attemptText: the try counter comes from the server', () => {
+  it('reads the latest chef line', () => {
+    expect(attemptText(['Inspector: 3 usable, 0 set aside.', 'Chef: cooking attempt 1 of 3.', 'Critic: 5/10.', 'Chef: cooking attempt 2 of 3.'])).toBe('2/3')
+  })
+  it('is empty before the chef starts', () => expect(attemptText(['Inspector: 3 usable, 0 set aside.'])).toBe(''))
+})
