@@ -13,6 +13,7 @@ import config
 import db
 import limits
 import logs
+import mailer
 import proxy
 import results
 import security
@@ -110,7 +111,8 @@ def public(user):
 
 @app.get("/health")
 def health():
-    return {"status": "ok"}
+    # password_reset tells the sign-in page whether to offer "Forgot password?" (off in a player build with no email)
+    return {"status": "ok", "password_reset": mailer.RESET_ON}
 
 
 @app.post("/auth/register", status_code=201)
@@ -160,6 +162,9 @@ def reset_in_background(email):
 
 @app.post("/auth/forgot")
 def forgot(body: Forgot, request: Request, background: BackgroundTasks):
+    if not mailer.RESET_ON:
+        logs.note(request, reason="password reset is off")
+        return JSONResponse({"code": "reset_off", "message": "Password reset is off."}, status_code=503)
     limits.take("forgot", client_ip(request))
     background.add_task(reset_in_background, body.email)
     return {"message": FORGOT_REPLY}

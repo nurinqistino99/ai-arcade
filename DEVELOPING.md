@@ -85,6 +85,43 @@ cd kitchen; .\.venv\Scripts\python.exe -m pytest -q; cd ..          # one servic
 cd web; npm test; cd ..                                               # the page
 ```
 
+## The player build (installers)
+
+Players get installers from the Releases page; they need no Python, Node or Docker. How it works:
+
+- `player/build.py` makes `dist/AI Arcade`: a portable Python (python-build-standalone), each service's libraries in
+  its own folder (`libs/<service>`), the code without tests, the page built once with `nuxt generate`, and
+  `player/launcher.py`. It refuses to finish if the bundle holds a `.env`, a database or anything that looks like a key.
+- The gateway serves the page and its `/api` itself (`gateway/player.py`, the same rules as the Nuxt forwarder), with
+  SQLite (`DATABASE_URL=sqlite:///...`) and rate limits in memory (`REDIS_URL=memory://`).
+- `player/launcher.py` shows the first-run pop-up (model key with **Test key**; optional email and app password),
+  keeps the player's settings and data in their own folder, starts everything on `127.0.0.1`, opens the browser,
+  and stops everything when its window closes.
+- `player/windows/ai-arcade.iss` (Inno Setup) and `player/linux/package.sh` (`.deb` and `.tar.gz`) wrap the bundle.
+
+**Make a release** (GitHub Actions builds on Windows and on Linux, checks that each build plays on the practice
+model, then attaches the installers to a Release):
+
+1. Once: on GitHub, **Settings → Secrets and variables → Actions → Variables**, add `LLM_PROVIDER`, `LLM_MODEL`,
+   `PRICE_INPUT_PER_M` and `PRICE_OUTPUT_PER_M` (the model the players will use). Never add a key: each player types
+   their own.
+2. `git tag v1.0.0` then `git push origin v1.0.0`. The **Player build** workflow on the Actions tab makes the Release.
+   (**Run workflow** on that page builds and checks without making a Release.)
+
+**Build on this computer** (Windows shown; takes about 20 minutes, most of it installing libraries):
+
+```powershell
+pip install uv                                    # once, in any Python
+uv python install 3.12                            # a portable Python
+$py = uv python find 3.12 --managed-python
+$env:LLM_PROVIDER = "fake"; $env:LLM_MODEL = "fake"   # this test build uses the practice model
+& $py player\build.py --python (Split-Path $py) --version 0.0.1
+& "dist\AI Arcade\runtime\python.exe" "dist\AI Arcade\app\player\launcher.py" --practice --data "$env:TEMP\arcade-test"
+```
+
+`--data` keeps this test away from a real installation's data. Without `--practice` and `--data`, the launcher
+behaves exactly as for a player.
+
 ## Folder map
 
 | Folder or file | What is in it |
@@ -101,6 +138,8 @@ cd web; npm test; cd ..                                               # the page
 | `tests/` | Tests for the repository as a whole (compose file, `arcade.json`, evals, report, log checker) |
 | `scripts/` | Set up, start, stop, test, smoke test, log checker |
 | `docker/`, `docker-compose.yml` | The images and the one-command system; `docker-compose.dev.yml` is for the start scripts |
+| `player/` | The player build: launcher, bundle builder, Windows and Linux installer scripts |
+| `.github/workflows/release.yml` | Builds, checks and publishes the installers when a version tag is pushed |
 | `docs/` | The brief, the plan and the handout |
 
 ## Rules for collaborators

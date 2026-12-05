@@ -88,3 +88,12 @@ Caddy older than 2.11.9.
 **Docker images.** The images are built from `python:3.12-slim` and `node:26-slim`. The programs inside run as an
 ordinary user, give up every Linux capability (`cap_drop: ALL`) and can never gain new powers
 (`no-new-privileges`). Rebuild them (`docker compose build --pull`) to pick up security fixes in the base images.
+
+## The player build
+
+| Rule | How it is done |
+|---|---|
+| No key, test account or developer data in the installer | `player/build.py` builds from the code only (no tests, no saved games) and refuses to finish if the bundle holds a `.env`, a database or anything that looks like a key. The release workflow builds on a clean GitHub machine and never has a key |
+| The player's key stays on their computer | Typed in the first-run pop-up, saved in their own settings file (`%LOCALAPPDATA%\AI Arcade\settings.json`, or `~/.local/share/ai-arcade/settings.json` readable by that user only). The gateway process never gets it; only the games do |
+| Only this computer can reach the arcade | Every service listens on `127.0.0.1`. The games still need the internal secret, made at random on the first start |
+| Same rules as the developer build | `gateway/player.py` applies the page forwarder's allow-list, drops query strings and keeps the cookie rules; the gateway's documentation pages are not published |

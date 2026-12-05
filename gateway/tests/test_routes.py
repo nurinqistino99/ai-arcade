@@ -5,7 +5,7 @@ from conftest import PASSWORD, SIGN_UP
 
 
 def test_health(client):
-    assert client.get("/health").json() == {"status": "ok"}
+    assert client.get("/health").json() == {"status": "ok", "password_reset": True}
 
 
 def test_register_route_returns_only_public_fields(client):

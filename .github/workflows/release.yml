@@ -1,0 +1,117 @@
+# The player build (brief 10): a Windows installer and Linux packages, made on each system and attached to a
+# GitHub Release when a version tag is pushed:
+#     git tag v1.0.0
+#     git push origin v1.0.0
+# "Run workflow" on the Actions tab builds and checks them without making a Release.
+#
+# The model choice and prices come from repository Variables (Settings > Secrets and variables > Actions >
+# Variables): LLM_PROVIDER, LLM_MODEL, PRICE_INPUT_PER_M, PRICE_OUTPUT_PER_M (and optional MODEL_<ROLE>).
+# No key is ever used here: each player types their own key in the launcher's first-run pop-up.
+name: Player build
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+          - os: ubuntu-22.04   # an older Ubuntu, so the package also runs on older Linux systems
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      VERSION: ${{ github.ref_type == 'tag' && github.ref_name || '0.0.0-check' }}
+      LLM_PROVIDER: ${{ vars.LLM_PROVIDER }}
+      LLM_MODEL: ${{ vars.LLM_MODEL }}
+      LLM_BASE_URL: ${{ vars.LLM_BASE_URL }}
+      PRICE_INPUT_PER_M: ${{ vars.PRICE_INPUT_PER_M }}
+      PRICE_OUTPUT_PER_M: ${{ vars.PRICE_OUTPUT_PER_M }}
+      MODEL_QUIZ_PROFESSOR: ${{ vars.MODEL_QUIZ_PROFESSOR }}
+      MODEL_KITCHEN_CRITIC: ${{ vars.MODEL_KITCHEN_CRITIC }}
+      SMTP_HOST: ${{ vars.SMTP_HOST || 'smtp.gmail.com' }}
+      SMTP_PORT: ${{ vars.SMTP_PORT || '587' }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "26"
+
+      - uses: astral-sh/setup-uv@v6
+
+      - name: A portable Python 3.12 (python-build-standalone)
+        run: |
+          uv python install 3.12
+          python="$(uv python find 3.12 --managed-python)"
+          echo "BUILD_PYTHON=$python" >> "$GITHUB_ENV"
+          echo "PYTHON_HOME=$("$python" -c 'import sys; print(sys.base_prefix)')" >> "$GITHUB_ENV"
+
+      - name: Build the bundle
+        run: |
+          version="${VERSION#v}"
+          echo "PLAIN_VERSION=$version" >> "$GITHUB_ENV"
+          "$BUILD_PYTHON" player/build.py --python "$PYTHON_HOME" --version "$version"
+
+      - name: Check that the bundle plays (practice model, no key)
+        run: |
+          bundle="dist/AI Arcade"
+          if [ -f "$bundle/runtime/python.exe" ]; then python="$bundle/runtime/python.exe"; else python="$bundle/runtime/bin/python3"; fi
+          data="$RUNNER_TEMP/arcade-data"; stop="$RUNNER_TEMP/stop-arcade"; log="$RUNNER_TEMP/launcher.log"
+          "$python" "$bundle/app/player/launcher.py" --no-window --practice --no-browser --data "$data" --stop-file "$stop" > "$log" 2>&1 &
+          for _ in $(seq 1 300); do grep -q '^READY' "$log" && break; sleep 1; done
+          cat "$log"
+          url="$(grep '^READY' "$log" | cut -d' ' -f2)"
+          test -n "$url"
+          "$BUILD_PYTHON" scripts/smoke_test.py --url "$url"
+          touch "$stop"
+          wait
+
+      - name: Windows installer
+        if: runner.os == 'Windows'
+        run: |
+          iscc="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"
+          if [ ! -f "$iscc" ]; then choco install innosetup -y --no-progress; fi
+          ARCADE_VERSION="$PLAIN_VERSION" "$iscc" player/windows/ai-arcade.iss
+
+      - name: Linux packages
+        if: runner.os == 'Linux'
+        run: bash player/linux/package.sh "$PLAIN_VERSION"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: player-${{ runner.os }}
+          path: |
+            dist/*.exe
+            dist/*.deb
+            dist/*.tar.gz
+          if-no-files-found: error
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          path: installers
+          merge-multiple: true
+      - name: Make the Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ github.ref_name }}" installers/* \
+            --title "AI Arcade ${{ github.ref_name }}" \
+            --notes "Download the installer for your computer. How to install and play: see the README."

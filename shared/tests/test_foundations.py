@@ -1,5 +1,6 @@
 import json
 import socket
+import os
 import subprocess
 import sys
 import time
@@ -242,3 +243,17 @@ def test_a_missing_or_empty_file_counts_as_not_set(monkeypatch, tmp_path):
     monkeypatch.setenv("ARCADE_TEST_SECRET_FILE", str(tmp_path / "empty"))
     with pytest.raises(RuntimeError, match="ARCADE_TEST_SECRET is not set"):
         arcade.setting("ARCADE_TEST_SECRET")
+
+
+def test_the_player_build_ignores_any_env_file(tmp_path):
+    """The player build's launcher passes every setting itself; a .env lying around must not change them."""
+    (tmp_path / ".env").write_text("ARCADE_TEST_FROM_FILE=leaked\n", encoding="utf-8")
+    code = "import os, arcade; print(os.environ.get('ARCADE_TEST_FROM_FILE', 'none'))"
+    env = {**os.environ, "PYTHONPATH": str(SHARED)}
+    env.pop("ARCADE_TEST_FROM_FILE", None)
+    env.pop("ARCADE_NO_DOTENV", None)
+    normal = subprocess.run([sys.executable, "-c", code], cwd=tmp_path, env=env, capture_output=True, text=True)
+    player = subprocess.run([sys.executable, "-c", code], cwd=tmp_path, env={**env, "ARCADE_NO_DOTENV": "1"},
+                            capture_output=True, text=True)
+    assert normal.stdout.strip() == "leaked", normal.stderr
+    assert player.stdout.strip() == "none", player.stderr

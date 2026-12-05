@@ -11,9 +11,9 @@ foreach ($service in "gateway", "mystery", "kitchen", "quiz") {
     Pop-Location
 }
 
-Write-Host "== shared, harness and repository tests" -ForegroundColor Cyan
+Write-Host "== shared, harness, player and repository tests" -ForegroundColor Cyan
 Push-Location $root
-& .\gateway\.venv\Scripts\python.exe -m pytest -q shared/tests harness/tests tests
+& .\gateway\.venv\Scripts\python.exe -m pytest -q shared/tests harness/tests tests player/tests
 if ($LASTEXITCODE -ne 0) { $failed += "shared/harness/repository" }
 
 Write-Host "== page tests" -ForegroundColor Cyan
