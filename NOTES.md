@@ -67,7 +67,7 @@ Reused from google_SupportDesk/agent.py: `LlmAgent(output_schema, output_key, in
 Model agnostic: `arcade.adk_model(game, role)` builds a LiteLlm from .env. Each role (quiz_writer, quiz_fact_checker, quiz_host, quiz_rookie, quiz_professor, quiz_joker) can have its own `MODEL_<ROLE>`, and now also its own `PROVIDER_<ROLE>`, `API_KEY_<ROLE>` and `BASE_URL_<ROLE>`; empty means the default. Model names go to the recorder (for the cost report) and never to the page.
 Tests: `quiz/tests`, 65 passed (rules, engine, routes, real ADK with the practice model, the leak exercise, the model switch).
 
-## Phase 7: The gateway joins everything (code drafted with Claude)
+## Phase 7: The gateway joins everything
 
 Think first (draft by Claude, in simple English; I checked it against my code):
 1. Why only the gateway: the browser talks to one door only. If the games were open too, a player could call a game directly and skip the sign-in, the limits and the checks. With one door, every rule is checked in one place.
