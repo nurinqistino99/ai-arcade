@@ -97,3 +97,18 @@ ordinary user, give up every Linux capability (`cap_drop: ALL`) and can never ga
 | The player's key stays on their computer | Typed in the first-run pop-up, saved in their own settings file (`%LOCALAPPDATA%\AI Arcade\settings.json`, or `~/.local/share/ai-arcade/settings.json` readable by that user only). The gateway process never gets it; only the games do |
 | Only this computer can reach the arcade | Every service listens on `127.0.0.1`. The games still need the internal secret, made at random on the first start |
 | Same rules as the developer build | `gateway/player.py` applies the page forwarder's allow-list, drops query strings and keeps the cookie rules; the gateway's documentation pages are not published |
+
+## No key in the history
+
+Checked on 5 December 2026 with `git log -p --all | findstr sk-` (and the same with `grep -oE "sk-[A-Za-z0-9_-]+"` to
+list each match). `.env` has never been committed (`git log --all -- .env` is empty). Every `sk-` in the history is
+one of these, and none is a real key:
+
+| Match | What it is |
+|---|---|
+| `sk-test-key-that-must-never-appear`, `sk-abcdefghijklmnop1234`, `sk-not-there-123`, `sk-secret`, `sk-oops` | Fake keys in tests, put there on purpose to prove that responses, logs and the player build hide a key |
+| `sk-[A-Za-z0-9_-]...` in `shared/logs.py`, `player/launcher.py`, `player/build.py` | The patterns that find and hide keys |
+| `queue-microtask-1.2.3` in `web/package-lock.json` | An npm package name that happens to contain "sk-1" |
+
+The real key lives only in my own `.env` (never committed) and, in the player build, in each player's own settings
+file. If a real key were ever committed, it must be revoked at the provider, not only deleted from the history.
