@@ -5,17 +5,20 @@ export interface Me { username: string; game_id: string }
 export interface Problem { status: number; code: string; message: string; retryAfter: number | null }
 export type GameName = 'mystery' | 'kitchen' | 'quiz'
 export type Health = Record<GameName, 'up' | 'down'>
+// GET /me/results: the player's own finished games per game (wins is null for the quiz: it has no win or loss).
+export interface GameTotals { finished: number; wins: number | null; points: number; effort: number }
+export type MyResults = Record<GameName, GameTotals>
 export interface Report { game_ref: string; outcome: string; points: number; effort: number }
 
 // --- Midnight Mansion ---
-export interface Suspect { id: string; name: string; role: string; alibi: string }
+export interface Suspect { id: string; name: string; role: string; alibi: string; voice?: string }
 export interface Place { id: string; name: string }
 export interface Case { title: string; intro: string; suspects: Suspect[]; rooms: Place[]; weapons: Place[] }
 export interface Line { who: string; text: string }
 export interface Pending { suspect: string; weapon: string; question: string }
 export interface MysteryGame {
   id: string; title: string; status: 'playing' | 'won' | 'lost'; history: Line[]
-  clues: { id: string; text: string }[]; searched: string[]; questions_left: number
+  clues: { id: string; text: string; room?: string }[]; searched: string[]; questions_left: number
   pending: Pending | null; accused: unknown; report: Report | null
 }
 

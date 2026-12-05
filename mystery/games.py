@@ -65,7 +65,9 @@ def public_view(game_id, state):
         "title": case.PUBLIC["title"],
         "status": values["status"],
         "history": values.get("history", []),
-        "clues": [{"id": c, "text": t} for c, t in zip(values.get("clues", []), case.clue_texts(values.get("clues", [])))],
+        # Each found clue with the room it was found in (the player searched that room, so it is no secret).
+        "clues": [{"id": c, "text": t, "room": case.CLUE_ROOMS[c]}
+                  for c, t in zip(values.get("clues", []), case.clue_texts(values.get("clues", [])))],
         "searched": values.get("searched", []),
         "questions_left": max(0, case.MAX_QUESTIONS - values.get("questions_used", 0)),
         "pending": pending(state),

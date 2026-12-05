@@ -246,3 +246,11 @@ def test_the_suspect_reply_is_streamed_word_by_word(game):
     assert len(pieces) > 3
     assert "".join(pieces) == SUSPECT_REPLY
     assert games.view(game, OWNER)["history"][-1]["text"] == SUSPECT_REPLY
+
+
+def test_each_found_clue_says_which_room_it_came_from(game, spy):
+    # Once found, the room is a public fact (the player searched it); the evidence board pins clues by room.
+    search(game, "r2")
+    view = search(game, "r1")
+    assert {c["id"]: c["room"] for c in view["clues"]} == {"c3": "r2", "c4": "r2", "c1": "r1", "c2": "r1"}
+    assert all(set(c) == {"id", "text", "room"} for c in view["clues"])

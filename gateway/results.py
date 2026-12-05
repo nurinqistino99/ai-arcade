@@ -3,7 +3,7 @@ import threading
 import time
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Index, String, func, select
+from sqlalchemy import DateTime, ForeignKey, Index, String, case, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -101,6 +101,24 @@ def ranked(db, game):
         board.append({"user_id": row.id, "rank": rank, "username": row.username, "game_id": row.game_id,
                       first: row.points, second: second_value})
     return board
+
+
+# The outcome that counts as a win. The quiz has none: every quiz game simply finishes.
+WINS = {"mystery": "won", "kitchen": "served"}
+
+
+def my_results(db, user_id):
+    """One player's own totals per game, for the profile page. Only finished games are in the results table,
+    so these are honest counts of finished games, never of games started."""
+    wins = func.sum(case((Result.outcome.in_(list(WINS.values())), 1), else_=0))
+    query = (select(Result.game, func.count(Result.id), wins, func.sum(Result.points), func.sum(Result.effort))
+             .where(Result.user_id == user_id)
+             .group_by(Result.game))
+    mine = {game: {"finished": 0, "wins": 0 if game in WINS else None, "points": 0, "effort": 0} for game in GAMES}
+    for game, finished, won, points, effort in db.execute(query):
+        mine[game] = {"finished": finished, "wins": won if game in WINS else None, "points": points,
+                      "effort": effort}
+    return mine
 
 
 def shown(row):

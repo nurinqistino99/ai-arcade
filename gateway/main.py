@@ -184,6 +184,12 @@ def me(response: Response, user=Depends(current_player)):
     return {**public(user), "role": user.role}
 
 
+@app.get("/me/results")
+def my_results(response: Response, user=Depends(current_player), session: Session = Depends(db.get_db)):
+    response.headers["Cache-Control"] = "no-store"
+    return results.my_results(session, user.id)
+
+
 @app.post("/account/password")
 def change_password(body: NewPassword, response: Response, user=Depends(current_player),
                     session: Session = Depends(db.get_db)):

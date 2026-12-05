@@ -106,6 +106,7 @@ at http://127.0.0.1:8300/docs while the gateway runs.
 | `POST /auth/forgot` | no | Send a reset link (same answer whether or not the email has an account) |
 | `POST /auth/reset` | no | New password with the token from the link |
 | `GET /me` | yes | Username and Game ID |
+| `GET /me/results` | yes | Your own finished games, wins, points and effort per game (profile page) |
 | `POST /account/password`, `/account/username`, `/account/delete` | yes | Change the password or username, or delete the account (needs the current password) |
 | `GET /leaderboard/{game}` | yes | One board: username, Game ID and score, never an email |
 | `GET, POST /games/{game}/...` | yes | Passed on to the game, only for the paths below |

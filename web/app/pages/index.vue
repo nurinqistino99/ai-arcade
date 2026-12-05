@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import type { Board, GameName, Health, Problem } from '~/types'
 
-// The 2D game picker (the 3D lobby waits for Phase 17). It shows whether each game is running
-// and the top 3 of each board.
+// Arcadia World, the 2D lobby: three portals. Each shows whether its game is running (from /health/games)
+// and a hologram of the top 3 on its real leaderboard. No rows are made up: an empty board says so.
 const { call } = useApi()
+const { me } = useSession()
+const { avatar } = useAvatar()
+const { play } = useSound()
 const health = ref<Health | null>(null)
 const boards = ref<Partial<Record<GameName, Board>>>({})
 const problem = ref<Problem | null>(null)
@@ -20,27 +23,44 @@ onMounted(async () => {
     } catch { /* a missing board should not hide the game */ }
   }))
 })
+
+const running = (id: GameName) => !health.value || health.value[id] === 'up'
 </script>
 
 <template>
-  <section>
-    <h1 class="font-display text-4xl font-extrabold my-6 text-center">Pick a game</h1>
+  <section class="py-4">
+    <div class="flex flex-col sm:flex-row items-center justify-center gap-4 text-center sm:text-left mb-6">
+      <AvatarFigure :avatar="avatar" :size="90" class="float" />
+      <div>
+        <p class="font-display text-cyan tracking-[0.25em] text-sm">ARCADIA WORLD</p>
+        <h1 class="glow-title font-display text-4xl sm:text-5xl font-extrabold">Welcome, {{ me?.username }}!</h1>
+        <p class="text-lilac text-lg">Pick a portal and step inside.</p>
+      </div>
+    </div>
+
     <ProblemBanner :problem="problem" />
-    <div class="grid gap-4 md:grid-cols-3">
-      <article v-for="game in GAMES" :key="game.id" class="glass p-5 flex flex-col gap-3">
-        <h2 class="font-display text-2xl font-bold" :class="game.colour">{{ game.title }}</h2>
-        <p class="text-white/80 flex-1">{{ game.blurb }}</p>
-        <p v-if="health" class="text-sm">
-          <span v-if="health[game.id] === 'up'" class="text-green-300">● Running</span>
-          <span v-else class="text-red-300">● Not running right now</span>
+
+    <div class="grid gap-5 md:grid-cols-3">
+      <article v-for="game in GAMES" :key="game.id" class="card card-pick flex flex-col gap-3 text-center" :data-game="game.id">
+        <!-- The portal: a glowing ring with the game's icon floating inside. -->
+        <div aria-hidden="true" class="mx-auto my-2 w-32 h-40 rounded-t-full border-4 flex items-center justify-center text-6xl"
+             style="border-color: var(--accent); box-shadow: 0 0 30px var(--accent), inset 0 0 30px color-mix(in srgb, var(--accent) 40%, transparent); background: radial-gradient(circle, color-mix(in srgb, var(--accent) 25%, transparent), transparent 70%)">
+          <span class="float">{{ game.icon }}</span>
+        </div>
+        <h2 class="font-display text-3xl font-extrabold text-accent">{{ game.title }}</h2>
+        <p class="flex-1">{{ game.line }}</p>
+        <p v-if="health">
+          <StatusBadge v-if="running(game.id)" kind="ok">Open</StatusBadge>
+          <StatusBadge v-else kind="danger">Closed right now</StatusBadge>
         </p>
-        <NuxtLink :to="`/games/${game.id}`" class="btn text-center"
-                  :class="{ 'opacity-50 pointer-events-none': health && health[game.id] !== 'up' }"
-                  :aria-disabled="!!health && health[game.id] !== 'up'">Play</NuxtLink>
-        <div v-if="boards[game.id]" class="text-sm">
-          <h3 class="font-bold mb-1">Top 3</h3>
-          <BoardTable :board="boards[game.id]!" :columns="game.columns" :limit="3" />
-          <NuxtLink :to="`/games/${game.id}/leaderboard`" class="underline text-white/70">Full leaderboard</NuxtLink>
+        <NuxtLink :to="`/games/${game.id}`" class="btn btn-game btn-lg"
+                  :class="{ 'pointer-events-none opacity-50': !running(game.id) }"
+                  :aria-disabled="!running(game.id)" @click="play('whoosh')">{{ game.button }}</NuxtLink>
+        <div class="glass p-3 text-left text-sm">
+          <h3 class="font-bold text-accent mb-1">🏆 Top 3</h3>
+          <BoardTable v-if="boards[game.id]" :board="boards[game.id]!" :columns="game.columns" :limit="3" />
+          <p v-else class="hint">The board is not loaded.</p>
+          <NuxtLink :to="`/games/${game.id}/leaderboard`" class="underline hint inline-block mt-1 min-h-11 leading-[44px]">Full leaderboard</NuxtLink>
         </div>
       </article>
     </div>

@@ -5,7 +5,12 @@ export default defineNuxtConfig({
   devtools: { enabled: false },
   // Runs in the browser only: every screen needs the player's sign-in cookie, which the /api forwarder passes on.
   ssr: false,
-  css: ['~/assets/css/main.css'],
+  // The fonts come from npm packages and ship inside the built page (no font website at play time).
+  css: [
+    '@fontsource/inter/400.css', '@fontsource/inter/600.css', '@fontsource/inter/700.css',
+    '@fontsource/baloo-2/700.css', '@fontsource/baloo-2/800.css',
+    '~/assets/css/main.css',
+  ],
   vite: { plugins: [tailwindcss()] },
   runtimeConfig: {
     // Server-only: where the gateway is. Set NUXT_GATEWAY_URL to change it. Never sent to the browser.

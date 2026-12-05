@@ -186,3 +186,34 @@ def test_the_board_is_cached_for_30_seconds(client, session, monkeypatch):
     assert client.get("/leaderboard/quiz").json()["top"] == [], "still the cached board"
     now[0] += results.CACHE_SECONDS + 1
     assert client.get("/leaderboard/quiz").json()["top"][0]["points"] == 5
+
+
+# --- Phase 17a: the profile page's own numbers (GET /me/results) ---
+
+def test_my_results_count_only_my_finished_games(client):
+    sign_up(client, "bella")
+    finish(client, "mystery", "b1", "won", 1, 7)
+    sign_up(client, "amir")  # the same browser now signs in as amir
+    finish(client, "mystery", "a1", "won", 1, 10)
+    finish(client, "mystery", "a2", "lost", 0, 2)
+    finish(client, "kitchen", "k1", "served", 8, 1)
+    finish(client, "kitchen", "k2", "refused", 0, 3)
+    finish(client, "quiz", "q1", "finished", 30, 1)
+    mine = client.get("/me/results").json()
+    assert mine["mystery"] == {"finished": 2, "wins": 1, "points": 1, "effort": 12}
+    assert mine["kitchen"] == {"finished": 2, "wins": 1, "points": 8, "effort": 4}
+    assert mine["quiz"] == {"finished": 1, "wins": None, "points": 30, "effort": 1}
+
+
+def test_a_new_player_sees_zeros_for_every_game(client):
+    sign_up(client, "chong")
+    mine = client.get("/me/results").json()
+    assert set(mine) == set(results.GAMES)
+    assert mine["mystery"] == {"finished": 0, "wins": 0, "points": 0, "effort": 0}
+    assert mine["quiz"]["wins"] is None  # the quiz has no win or loss, only a finished game
+
+
+def test_my_results_need_sign_in_and_are_never_cached(client):
+    assert client.get("/me/results").status_code == 401
+    sign_up(client, "amir")
+    assert client.get("/me/results").headers["cache-control"] == "no-store"
