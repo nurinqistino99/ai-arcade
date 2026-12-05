@@ -7,7 +7,9 @@ After each phase I write a short summary here in my own words.
 
 I checked my tools (Python 3.12, Node 26 LTS, Docker, Git, VS Code) and created the `ai-arcade` repository on GitHub, which is public so the grader can read it.
 I committed `.gitignore` before anything else, because once a file such as `.env` is committed it stays in the git history forever, even after it is deleted.
-TODO (me): write what I decided about the old keys (revoke or keep) and why. Either way the key will only ever go in `.env`.
+My key decision (TODO me: keep ONE of these two lines and delete the other):
+- I revoked my old model keys and made a new one, because an old key may have been copied somewhere I cannot check. The new key only lives in `.env`.
+- I kept my old model key, because it was never committed or shared anywhere. It only lives in `.env`, and I will revoke it straight away if it ever leaks.
 
 ## Phase 1: Foundations (draft)
 
@@ -68,7 +70,12 @@ Tests: `quiz/tests`, 65 passed (rules, engine, routes, real ADK with the practic
 
 ## Phase 7: The gateway joins everything (code drafted with Claude)
 
-Think first: TODO (me): my own answers to the five questions (why only the gateway, why the player ID comes from the cookie, why limits run first, why an allowed list, what a player sees when one game is off).
+Think first (draft by Claude, in simple English; I checked it against my code):
+1. Why only the gateway: the browser talks to one door only. If the games were open too, a player could call a game directly and skip the sign-in, the limits and the checks. With one door, every rule is checked in one place.
+2. Why the player ID comes from the cookie: the gateway reads who you are from the signed sign-in cookie, which the browser cannot fake. Then it tells the game with `x-player-id`, together with the internal secret. If the ID came from the page, anyone could type someone else's ID and play as them or spoil their score.
+3. Why the limits run first: they are checked before the game or the model does any work. So a flood of requests is stopped cheaply and cannot run up the model bill or slow the games down for others.
+4. Why an allowed list: only the paths a game really needs can pass (`ALLOWED_PATHS` in `gateway/proxy.py`). Anything else (the game's `/docs`, a test route, a typo) is 404 and never reaches the game. It is safer to list what is allowed than to try to list everything that is dangerous.
+5. When one game is off: only that game stops. The player sees "This game is not running right now. Please try again later." (503). The other games, the leaderboards and the account keep working, and the lobby shows that portal as closed.
 How it works: the browser knows one address, the gateway. Each game has one route (`/games/mystery/...`, `/games/kitchen/...`, `/games/quiz/...`). Every call goes: sign-in check (`current_player`, 401 before any game code) -> limits (`action` per minute, `new_game` per hour when starting a game, and the daily model budget for every POST) -> `proxy.forward`.
 `proxy.py`: `ALLOWED_PATHS` lists every path a player may reach; `allowed()` turns each into a pattern (`{id}` = letters, digits, _ or -, at most 64) and anything else is 404 and never reaches the game (so `/docs`, `/health` and `../` tricks are blocked). `forward()` sends only the body plus two headers: `x-player-id` (my Game ID from the signed cookie, never from the page) and `x-internal-secret`. Cookies, other headers and query strings are not passed on. Bodies over 16 KB get 413.
 One error shape: a game's own `{code, message}` error is passed on; a crash inside a game becomes 502 "Something went wrong inside the game" with no internal detail; a game that is off is 503 "not running"; a slow one is 504 after `TIMEOUT_SECONDS`. Game answers are sent with `Cache-Control: no-store`. The mystery's word-by-word answer streams through the gateway.
@@ -103,7 +110,12 @@ Tip: `start_all.ps1` opens the three games in minimised windows; they must stay 
 
 ## Phase 10: Private traffic
 
-Think first: TODO (me): my answers to the five questions (what HTTP shows on Wi-Fi, why JavaScript encryption is not a fix, why secrets still never go to the page, why no-store, when the gateway-to-game traffic needs TLS).
+Think first (draft by Claude, in simple English; my Wireshark captures below show answer 1):
+1. What HTTP shows on Wi-Fi: everything. Anyone on the same Wi-Fi with a tool like Wireshark can read the email and password when I sign in, and the sign-in cookie after that. With the cookie they could play as me without knowing my password.
+2. Why encrypting in JavaScript is not a fix: over plain HTTP, the JavaScript itself arrives unprotected, so an attacker in the middle can change it (for example, remove the encryption or send the password to themselves). And the key would be inside the page, where anyone can read it. HTTPS protects the page and the data together.
+3. Why secrets still never go to the page, even with HTTPS: HTTPS hides traffic from other people, not from the player. Any player can open the browser's developer tools and read everything the page receives. So the culprit, the quiz answer key and the model key stay on the server and are never sent, not even "hidden".
+4. Why `no-store`: the answers hold personal data (my email, my games). `no-store` tells the browser and any proxy not to keep a copy, so the next person on a shared or school computer cannot find it in the cache or with the Back button.
+5. When the gateway-to-game traffic needs TLS: when it leaves one machine or one private network. Today the gateway and the games run on the same computer (127.0.0.1) or on Docker's private network, so nobody else can listen. If the games moved to other servers or the cloud, that traffic would cross a network others can see, and it would need TLS too.
 Built: a `Caddyfile` (reverse_proxy only, `tls internal`, HSTS, HTTP on 8080 redirects to HTTPS on 8443, admin API off); `start_all.ps1 -Https` refuses Caddy older than 2.11.9, starts Caddy and turns on Secure cookies; every gateway answer now has `Cache-Control: no-store` (a middleware); `gateway/tests/test_secret_scan.py` plays through every route and scans every body and header for passwords, hashes, emails, server secrets, a model key and stack traces, and checks the cookie flags.
 Found by the scan: `/health` and a few other answers had no `no-store`; fixed with the middleware.
 `SECURITY.md` has the Caddy version table and what each protection is checked by.
