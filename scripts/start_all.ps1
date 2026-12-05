@@ -51,9 +51,10 @@ if ($Https) {
 }
 
 # The gateway in its own window (it starts the Docker containers first), and the website in another.
-Start-Process powershell -ArgumentList "-NoExit", "-Command",
+# "-ExecutionPolicy Bypass" lets only these two windows run our own start scripts; nothing changes system-wide.
+Start-Process powershell -ArgumentList "-ExecutionPolicy", "Bypass", "-NoExit", "-Command",
     "`$host.UI.RawUI.WindowTitle = 'AI Arcade: gateway (8300)'; & '$PSScriptRoot\start_gateway.ps1'"
-Start-Process powershell -WindowStyle Minimized -ArgumentList "-NoExit", "-Command",
+Start-Process powershell -WindowStyle Minimized -ArgumentList "-ExecutionPolicy", "Bypass", "-NoExit", "-Command",
     "`$host.UI.RawUI.WindowTitle = 'AI Arcade: website (3100)'; & '$PSScriptRoot\start_web.ps1'"
 
 # Wait until the website can reach the gateway through its /api (that is what the browser uses).
