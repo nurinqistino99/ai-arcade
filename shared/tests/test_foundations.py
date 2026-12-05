@@ -214,3 +214,31 @@ def test_calls_made_with_the_practice_model_are_recorded_as_fake(monkeypatch):
     monkeypatch.setenv("MODEL_QUIZ_HOST", "a-cheaper-model")
     assert arcade.model_label("quiz_host") == "a-cheaper-model"
     assert arcade.model_label("quiz_writer") == "some-real-model"
+
+
+# --- Phase 16: in Docker a secret is read from a file (NAME_FILE), so it is never written in docker-compose.yml ---
+
+def test_setting_can_come_from_a_file_named_in_NAME_FILE(monkeypatch, tmp_path):
+    secret_file = tmp_path / "jwt_secret"
+    secret_file.write_text("from-the-file\n", encoding="utf-8")
+    monkeypatch.delenv("ARCADE_TEST_SECRET", raising=False)
+    monkeypatch.setenv("ARCADE_TEST_SECRET_FILE", str(secret_file))
+    assert arcade.setting("ARCADE_TEST_SECRET") == "from-the-file"
+
+
+def test_the_setting_itself_wins_over_its_file(monkeypatch, tmp_path):
+    secret_file = tmp_path / "jwt_secret"
+    secret_file.write_text("from-the-file", encoding="utf-8")
+    monkeypatch.setenv("ARCADE_TEST_SECRET", "from-env")
+    monkeypatch.setenv("ARCADE_TEST_SECRET_FILE", str(secret_file))
+    assert arcade.setting("ARCADE_TEST_SECRET") == "from-env"
+
+
+def test_a_missing_or_empty_file_counts_as_not_set(monkeypatch, tmp_path):
+    monkeypatch.delenv("ARCADE_TEST_SECRET", raising=False)
+    monkeypatch.setenv("ARCADE_TEST_SECRET_FILE", str(tmp_path / "not_there"))
+    assert arcade.setting("ARCADE_TEST_SECRET", "fallback") == "fallback"
+    (tmp_path / "empty").write_text("  \n", encoding="utf-8")
+    monkeypatch.setenv("ARCADE_TEST_SECRET_FILE", str(tmp_path / "empty"))
+    with pytest.raises(RuntimeError, match="ARCADE_TEST_SECRET is not set"):
+        arcade.setting("ARCADE_TEST_SECRET")

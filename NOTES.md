@@ -171,3 +171,17 @@ Model calls are logged by the recorder itself, with the same price rule as the c
 `PRODUCTION.md` says what I would watch, the alert thresholds (based on my measured p95 and cost), what I log and what I never log.
 Done when (2026-12-05): I played Midnight Mansion with `LOG_DIR=logs` and asked one question. `check_logs.py --request req_82cecb47a169` showed the same request ID at the gateway (`POST .../ask/stream`, player AR-8E41B3SP), at the mystery service, and on its `model_call` line (gpt-6-luna, 274 + 27 tokens). `check_logs.py --password` found neither my test password nor the model key, internal secret or JWT secret; the logs also hold no email, no `sk-`/`eyJ`/argon2 text and no prompt.
 Also fixed on the way: `start_all.ps1` now opens every part (games, gateway, website) in its own window and waits until the site is ready, and `stop_all.ps1` stops everything, because reusing one window kept stopping the gateway.
+
+## Phase 16: Hand-in (my choices, code drafted with Claude)
+
+16a, one command starts everything: `docker compose up -d --build --wait`, then http://localhost:3100. Seven containers: the page, the gateway, the three games, Postgres and Redis (plus Mailpit for reset mails). One recipe builds the four Python services (`docker/python.Dockerfile`, the service chosen with `SERVICE`), one builds the page (`docker/web.Dockerfile`, only the built `.output` is kept).
+My choices:
+- Only the page publishes a port. The gateway, the games, Postgres and Redis talk on Docker's own networks; Postgres and Redis are on an `internal` network with no way out at all.
+- No secret is written in the compose file and the grader has no `.env`, so a one-time `keys` container makes a random `INTERNAL_SECRET` and `JWT_SECRET` in a Docker volume. The services read them as `INTERNAL_SECRET_FILE` / `JWT_SECRET_FILE` (Docker's usual way; `setting()` in `shared/arcade.py` now reads `NAME_FILE` when `NAME` is empty, with tests).
+- The practice model unless `.env` says otherwise (`LLM_PROVIDER: ${LLM_PROVIDER:-fake}`): no model name in the file.
+- The page has a fixed address (10.89.30.10), so the gateway believes X-Forwarded-For only from the page and each player keeps their own rate limit.
+- Every arcade container runs as an ordinary user, with `cap_drop: ALL` and `no-new-privileges`. No privileged container, no host network, no Docker socket (`tests/test_compose.py` checks all of these in the file).
+- `COOKIE_SECURE` is false in Docker because the page is plain HTTP on localhost; a Secure cookie would never come back.
+- `docker-compose.dev.yml` puts Postgres and Redis back on 127.0.0.1 (5442, 6390) only for my own development setup; `start_gateway.ps1` adds it.
+16b: `arcade.json` (from Phase 11) is checked by `tests/test_arcade_json.py` against the real routes and allow-lists. `scripts/smoke_test.py` plays through it like the grader's checker. Result on the Docker build (2026-12-05, a separate project on port 3199 so my own arcade kept running): 19 of 19 steps (sign up, sign in, start + read + move + leaderboard in every game, sign out); the 6th wrong sign-in gets 429 with Retry-After; only the page port is published; the container logs are JSON lines with request IDs and hold no password, hash or token.
+Dependency checks (2026-12-05, details in `SECURITY.md`): `pip-audit` found nothing in 368 Python packages. `npm audit` found 10 (1 high `tar`, 9 moderate `minimatch`), all in Nuxt's build tools and none in the built page; accepted until Nuxt ships fixed versions.

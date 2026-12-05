@@ -1,0 +1,17 @@
+# Only for developers who run the gateway and the games on this computer (scripts\start_all.ps1).
+# Added on top of docker-compose.yml by start_gateway.ps1:
+#     docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --wait postgres redis mailpit
+# It lets this computer (127.0.0.1 only) reach Postgres on 5442 and Redis on 6390.
+services:
+  postgres:
+    ports:
+      - "127.0.0.1:5442:5432"
+    networks: [data, dev]
+  redis:
+    ports:
+      - "127.0.0.1:6390:6379"
+    networks: [data, dev]
+
+networks:
+  # A normal network: a published port needs one (the "data" network has no way in or out).
+  dev: {}

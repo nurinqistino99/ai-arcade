@@ -1,0 +1,22 @@
+# Never copied into an image: secrets, local copies of libraries, local data, logs and build output.
+**/.env
+**/.env.*
+**/.venv
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/node_modules
+**/.nuxt
+**/.output
+**/*.db
+**/*.sqlite
+**/*.log
+**/tests
+.git
+.github
+logs
+tools
+reports
+evals/results
+mystery/saves
+docs

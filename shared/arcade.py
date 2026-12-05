@@ -16,8 +16,17 @@ load_settings()
 DEFAULTS = {"LLM_PROVIDER": "fake", "LLM_MODEL": "fake", "LLM_API_KEY": "", "LLM_BASE_URL": ""}
 
 
+def from_file(name):
+    """Docker's way to pass a secret: NAME_FILE holds the path of a file with the value (docker-compose.yml)."""
+    path = os.environ.get(f"{name}_FILE", "").strip()
+    try:
+        return open(path, encoding="utf-8").read().strip() if path else ""
+    except OSError:
+        return ""
+
+
 def setting(name, default=None):
-    value = os.environ.get(name, "").strip()
+    value = os.environ.get(name, "").strip() or from_file(name)
     if value:
         return value
     if default is None:
