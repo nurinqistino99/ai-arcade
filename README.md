@@ -117,7 +117,11 @@ The boards are cached for 30 seconds. A new result, or a deleted account, clears
 
 ## Music credits
 
-No music ships with the arcade yet, so the Music switch in Settings stays silent. To add music, put short CC0 or
-royalty-free loops in `web/public/audio/` (`lobby.mp3`, `mansion.mp3`, `kitchen.mp3`, `quiz.mp3`) and list each
-track here with its title, author, source link and licence. The sound effects are made by the browser and need no files.
+The lobby (Arcadia) plays one music track, `web/public/audio/lobby.mp3`; the game rooms stay silent for now.
+Music is off until the player turns it on (the 🔇 button or Settings).
+
+- Music track: Glass Shop by Calima. Source: https://freetouse.com/music. Free Music No Copyright (Safe).
+
+To add music to a room, put a royalty-free loop in `web/public/audio/` (`mansion.mp3`, `kitchen.mp3` or `quiz.mp3`)
+and list it here with its title, author, source link and licence. The sound effects are made by the browser and need no files.
 Fonts: Baloo 2 and Inter (SIL Open Font License 1.1), shipped inside the page through @fontsource.
