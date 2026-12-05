@@ -58,6 +58,11 @@ def spent():
     return state.model_steps, state.tokens
 
 
+def order_of(state):
+    """The request ID and player of the order being cooked, for the model_call log line (None on their own)."""
+    return {"request_id": getattr(state, "request_id", None), "player": getattr(state, "player", None)}
+
+
 def make_llm(model_role):
     return crewai_llm(GAME, model_role, timeout=MODEL_TIMEOUT_SECONDS)
 
@@ -98,12 +103,13 @@ def run(tasks, shapes, tries=2, step="crew", model_role=None):
             answers = [answer_of(t, shape) for t, shape in zip(tasks, shapes)]
         except ValueError as error:
             problem = error
-            record(GAME, step, started, 0, 0, model_label(model_role), outcome="bad_shape", retries=attempt)
+            record(GAME, step, started, 0, 0, model_label(model_role), outcome="bad_shape", retries=attempt,
+                   **order_of(budget))
             continue
         usage = result.token_usage
         budget.tokens += usage.prompt_tokens + usage.completion_tokens
         record(GAME, step, started, usage.prompt_tokens, usage.completion_tokens, model_label(model_role),
-               retries=attempt)
+               retries=attempt, **order_of(budget))
         return answers
     raise BadAnswer(f"{step} did not answer in the agreed shape") from problem
 

@@ -7,6 +7,7 @@ import redis
 from fastapi import HTTPException
 
 import config
+import logs
 from arcade import setting
 
 client = redis.Redis.from_url(setting("REDIS_URL"), decode_responses=True)
@@ -37,6 +38,7 @@ def take(rule, who):
     _, _, count, oldest, _ = pipe.execute()
     if count > size:
         client.zrem(key, member)
+        logs.log_event("WARNING", "rate_limited", None, limit=rule)  # never `who`: it can hold the email
         raise too_many(math.ceil(oldest[0][1] + window - now))
 
 

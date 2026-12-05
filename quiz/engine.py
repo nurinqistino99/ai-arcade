@@ -3,6 +3,7 @@ import time
 import uuid
 
 import guard
+import logs
 import rules
 import team
 
@@ -61,6 +62,8 @@ class Game:
                 raise rules.BadMove("The game is over.")
             if not guard.within_budget(self.round, self.tokens):
                 self.stopped = True  # no model call: the game ends here, the scoreboard stays as it is
+                logs.log_event("WARNING", "budget_stopped", None, game="quiz", game_id=self.id, round=self.round,
+                               tokens=self.tokens)
                 return self.view()
             team.start_meter()
             try:
@@ -109,6 +112,8 @@ class Game:
             choices = {p: (None if p in self.twice else self.answers.get(p)) for p in self.players}
             choices.update({name: self.panel[name].choice for name in CONTESTANTS})
             disputed = self.panel["fact_checker"].choice != self.key
+            if disputed:  # the fact checker disagrees with the writer's key: the round scores nothing
+                logs.log_event("WARNING", "round_disputed", None, game="quiz", game_id=self.id, round=self.round)
             if not disputed:
                 self.scores = rules.score(self.scores, self.key, choices)
             self.rounds.append({

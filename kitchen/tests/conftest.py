@@ -50,7 +50,7 @@ def kitchen(monkeypatch):
     return fake
 
 
-REAL_CREW_TESTS = {"test_crew_e2e", "test_harness"}  # these run the real CrewAI agents on the practice model
+REAL_CREW_TESTS = {"test_crew_e2e", "test_harness", "test_logs"}  # these run the real CrewAI agents on the practice model
 
 
 @pytest.fixture(autouse=True)
