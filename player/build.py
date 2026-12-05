@@ -66,6 +66,15 @@ def run(command, **options):
     subprocess.run([str(part) for part in command], check=True, **options)
 
 
+def precompile(python, folders):
+    """Compile ahead only to make the first start faster: never a reason to stop the build. Folders named
+    "templates" are skipped: libraries keep fill-in-the-blank files there (CrewAI's "class {{crew_name}}():")
+    that are not Python and are never run. Returns True when everything else compiled."""
+    result = subprocess.run([str(python), "-m", "compileall", "-q", "-j", "0", "-x", r"[/\\]templates[/\\]",
+                             *[str(folder) for folder in folders]])
+    return result.returncode == 0
+
+
 def install_libraries(python, service, libs, work):
     """pip install the service's requirements.txt into its own folder, without the test tools."""
     wanted = [line for line in (ROOT / service / "requirements.txt").read_text(encoding="utf-8").splitlines()
@@ -123,7 +132,8 @@ def build(python_home, out, version, page=True, page_only=False):
 def finish(out, layout, version):
     (out / "VERSION").write_text(version + "\n", encoding="utf-8")
     print("- compiling, so the first start is faster")
-    run([layout.python, "-m", "compileall", "-q", "-j", "0", layout.app, layout.libs])
+    if not precompile(layout.python, [layout.app, layout.libs]):
+        print("  (some files were not compiled ahead; Python compiles them when they are first used)")
     found = problems(out)
     if found:
         raise SystemExit("Refusing to ship this bundle:\n  " + "\n  ".join(found))

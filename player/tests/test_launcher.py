@@ -192,3 +192,14 @@ def test_the_build_defaults_take_only_model_choices_from_the_environment():
     lines = build.defaults_text(environment)
     assert "LLM_PROVIDER=openai" in lines and "MODEL_QUIZ_PROFESSOR=p" in lines and "SMTP_HOST=smtp.example.com" in lines
     assert "sk-secret" not in lines and "JWT_SECRET" not in lines and "HOME" not in lines
+
+
+def test_compiling_skips_library_templates_and_never_stops_the_build(tmp_path):
+    # CrewAI ships templates such as "class {{crew_name}}():" that are not Python; our code never runs them.
+    (tmp_path / "lib" / "templates").mkdir(parents=True)
+    (tmp_path / "lib" / "good.py").write_text("x = 1\n", encoding="utf-8")
+    (tmp_path / "lib" / "templates" / "crew.py").write_text("class {{crew_name}}():\n    pass\n", encoding="utf-8")
+    assert build.precompile(sys.executable, [tmp_path / "lib"]) is True
+    assert list((tmp_path / "lib" / "__pycache__").glob("good*.pyc"))
+    (tmp_path / "lib" / "broken.py").write_text("def (:\n", encoding="utf-8")
+    assert build.precompile(sys.executable, [tmp_path / "lib"]) is False  # a warning, not a stop
