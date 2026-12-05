@@ -11,12 +11,25 @@ const health = ref<Health | null>(null)
 const boards = ref<Partial<Record<GameName, Board>>>({})
 const problem = ref<Problem | null>(null)
 
-onMounted(async () => {
+// A game that is still starting can miss the gateway's quick health check, so while any game shows as closed
+// the lobby asks again every 10 seconds (and at once from the portal's "check again" button).
+const RECHECK_MS = 10_000
+let recheck: ReturnType<typeof setInterval> | undefined
+async function checkHealth() {
   try {
     health.value = await call<Health>('health/games')
+    problem.value = null
   } catch (error) {
     problem.value = error as Problem
   }
+  const anyClosed = !health.value || Object.values(health.value).some(state => state !== 'up')
+  if (anyClosed && !recheck) recheck = setInterval(checkHealth, RECHECK_MS)
+  if (!anyClosed && recheck) { clearInterval(recheck); recheck = undefined }
+}
+onUnmounted(() => clearInterval(recheck))
+
+onMounted(async () => {
+  await checkHealth()
   await Promise.all(GAMES.map(async (game) => {
     try {
       boards.value[game.id] = await call<Board>('leaderboard/' + game.id)
@@ -40,7 +53,7 @@ const running = (id: GameName) => !health.value || health.value[id] === 'up'
 
     <ProblemBanner :problem="problem" />
 
-    <ArcadiaPlaza :health="health" class="mb-6" />
+    <ArcadiaPlaza :health="health" class="mb-6" @recheck="checkHealth" />
     <h2 class="font-display text-2xl font-bold mb-3 text-center">Or pick a portal card</h2>
 
     <div class="grid gap-5 md:grid-cols-3">
@@ -54,7 +67,10 @@ const running = (id: GameName) => !health.value || health.value[id] === 'up'
         <p class="flex-1">{{ game.line }}</p>
         <p v-if="health">
           <StatusBadge v-if="running(game.id)" kind="ok">Open</StatusBadge>
-          <StatusBadge v-else kind="danger">Closed right now</StatusBadge>
+          <span v-else class="flex flex-col items-center gap-1">
+            <StatusBadge kind="danger">Closed right now</StatusBadge>
+            <button class="underline hint min-h-11" @click="checkHealth">Check again</button>
+          </span>
         </p>
         <NuxtLink :to="`/games/${game.id}`" class="btn btn-game btn-lg"
                   :class="{ 'pointer-events-none opacity-50': !running(game.id) }"
