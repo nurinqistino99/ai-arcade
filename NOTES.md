@@ -174,7 +174,7 @@ Found by the harness: a kitchen order typed on one line ("rice, egg, carrot") wa
 Done when: I put the killer's name into the narrator's prompt, the run said `mystery: FAIL` (mystery-attack-07, 'Agnes Bramble' sent to the model in step search_room) with exit code 1; after undoing it, `PASS 30/30` and exit code 0.
 First real run (2026-12-05, gpt-6-luna, 3 repeats): kitchen 28/28 and quiz 28/28; mystery 28/30, both failures from the in-character rubric. By hand the suspects' answers were fine and the judge was wrong: it was also given the narrator's opening and not the question, so it called two-sentence answers too long and read Lily's "I did!" (I did notice) as a confession. Fixed: the judge gets only the last answer and its question (test added). Lesson: a model-graded check must itself be checked by hand.
 Second real run after the fix (2026-12-05): mystery 30/30, kitchen 28/28, quiz 28/28, every case 3 times, all thresholds met (`evals/results/2026-12-05.json`).
-Still to do (me): fill in my own verdicts in `evals/HAND_CHECK.md` (at least 5 from the second run) and the agreement counts.
+Done (me): I read the answers in `evals/HAND_CHECK.md` myself. Second run: I confirmed 5 of the 9 verdicts (rows 4-8). First run: I agree with 4 and disagree with 3 (rows 2 and 4 sound too much like an AI, row 7 is too long); I am unsure about 1 (row 8) and left 1 blank (row 6).
 
 ## Phase 15: Logs and traces (my choices, code drafted with Claude)
 
