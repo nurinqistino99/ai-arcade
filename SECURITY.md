@@ -29,7 +29,8 @@ follows section 4.4 of the brief.
 
 2.11.9 is the first release after all of these fixes, so it is the minimum.
 
-Version installed: TODO (me): paste the output of `tools\caddy.exe version`.
+Version installed (5 December 2026): `v2.11.9 h1:bhZtcRKQOq0fuLvEgCdPYvUxXyGn9kzjG4lh2332DTE=`, from the
+GitHub release `caddy_2.11.9_windows_amd64.zip`, whose SHA-512 matched `caddy_2.11.9_checksums.txt`.
 
 ## Cookies, addresses and responses
 
