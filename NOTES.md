@@ -235,7 +235,7 @@ The Docker smoke test passed all 19 steps. The player build also passed on clean
 
 The Git history did not contain `.env` or real API keys.
 
-**Still to do:** Add GitHub repository variables and push the first version tag. (Done later: I replaced the placeholder price in my own `.env`.)
+**Done later (5 December 2026):** I replaced the placeholder price in my own `.env`, added the GitHub repository variables (LLM_PROVIDER, LLM_MODEL and the two prices, never a key) and pushed the tag `v1.0.0`. GitHub Actions built the player build on clean Windows and Linux machines, and the Releases page now has `AI-Arcade-Setup-1.0.0.exe`, `ai-arcade_1.0.0_amd64.deb` and `ai-arcade-1.0.0-linux-x86_64.tar.gz`.
 
 ## Phase 17: Decoration
 
