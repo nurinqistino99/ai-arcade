@@ -12,6 +12,12 @@ const form = reactive({ email: '', username: '', password: '', password_again: '
 const problem = ref<Problem | null>(null)
 const notice = ref('')
 const busy = ref(false)
+// The player build turns password reset off when the player gave no email; the gateway says so in /health.
+const resetOn = ref(true)
+onMounted(async () => {
+  const health = await call<{ password_reset?: boolean }>('health').catch(() => null)
+  resetOn.value = health?.password_reset !== false
+})
 
 // Only go back to a page on this site after sign-in ("/games/quiz"), never to another website.
 function nextPage() {
@@ -87,7 +93,8 @@ function switchTo(next: typeof mode.value) {
     <div class="flex flex-wrap gap-3 mt-4 text-sm">
       <button v-if="mode !== 'signin'" class="underline" @click="switchTo('signin')">I have an account</button>
       <button v-if="mode !== 'register'" class="underline" @click="switchTo('register')">Create an account</button>
-      <button v-if="mode !== 'forgot'" class="underline" @click="switchTo('forgot')">Forgot password?</button>
+      <button v-if="mode !== 'forgot' && resetOn" class="underline" @click="switchTo('forgot')">Forgot password?</button>
+      <span v-if="!resetOn" class="text-white/60">Password reset is off (no email was set up for this arcade).</span>
     </div>
   </section>
 </template>

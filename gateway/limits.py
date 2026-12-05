@@ -10,7 +10,18 @@ import config
 import logs
 from arcade import setting
 
-client = redis.Redis.from_url(setting("REDIS_URL"), decode_responses=True)
+
+
+def make_client(url):
+    """Redis, shared by every worker (developer build and Docker). "memory://" keeps the counters inside this one
+    program instead (the player build: one process, no Redis to install; they start again from zero on restart)."""
+    if url == "memory://":
+        import fakeredis
+        return fakeredis.FakeRedis(decode_responses=True)
+    return redis.Redis.from_url(url, decode_responses=True)
+
+
+client = make_client(setting("REDIS_URL"))
 clock = time.time
 TRUSTED_PROXIES = {address.strip() for address in setting("TRUSTED_PROXIES", "").split(",") if address.strip()}
 BUDGET_GONE = "You have used today's model budget. Come back tomorrow."

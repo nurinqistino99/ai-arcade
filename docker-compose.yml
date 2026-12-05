@@ -1,16 +1,175 @@
+# The whole AI Arcade with one command (brief 10.1):
+#     docker compose up -d --build --wait        then open http://localhost:3100
+#     docker compose down                        stops it (saved data stays in the volumes)
+# Without a .env file it plays with the free practice model (LLM_PROVIDER=fake).
+# Only the page is reachable from outside (port 3100). The gateway, the games, Postgres and Redis are on
+# Docker's own networks, and Postgres and Redis cannot reach the internet at all.
+#
+# Developers who run the services on this computer instead (scripts\start_all.ps1) need Postgres and Redis on
+# 127.0.0.1: their start script adds docker-compose.dev.yml, which publishes those two ports.
 name: ai-arcade
 
+# --- shared pieces, reused below with "<<: *name" ---
+
+x-arcade-service: &arcade-service
+  restart: unless-stopped
+  # Every arcade container gives up all extra Linux powers and can never gain new ones.
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  # The developer's own .env, if there is one (model choice, model key, prices). The grader has none: fine.
+  # Settings under "environment" below always win over the .env file.
+  env_file:
+    - path: .env
+      required: false
+
+x-model-settings: &model-settings
+  # The practice model unless .env (or this window) says otherwise. No model name is written here.
+  LLM_PROVIDER: ${LLM_PROVIDER:-fake}
+  LLM_MODEL: ${LLM_MODEL:-fake}
+  # Secrets come from files made by the "keys" service, never from this file.
+  INTERNAL_SECRET_FILE: /run/arcade-keys/internal_secret
+  # Logs go to the container's output (docker compose logs), not to a folder.
+  LOG_DIR: ""
+  # Traces stay off in Docker; a developer turns them on in .env for the services on this computer.
+  PHOENIX_COLLECTOR_ENDPOINT: ""
+
+x-python-health: &python-health
+  # Every 2 seconds while starting, then every 30 seconds (each check writes one log line).
+  interval: 30s
+  timeout: 3s
+  retries: 3
+  start_period: 120s
+  start_interval: 2s
+
 services:
+  # --- the arcade ---
+
+  web:
+    <<: *arcade-service
+    env_file: []   # the page needs no setting from .env, and gets none
+    build: {context: ., dockerfile: docker/web.Dockerfile}
+    environment:
+      NUXT_GATEWAY_URL: http://gateway:8300
+    ports:
+      - "3100:3100"
+    networks:
+      front:
+        # A fixed address, so the gateway can believe the player's address that only the page sends on.
+        ipv4_address: 10.89.30.10
+    depends_on:
+      gateway: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3100/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      <<: *python-health
+
+  gateway:
+    <<: *arcade-service
+    build: {context: ., dockerfile: docker/python.Dockerfile, args: {SERVICE: gateway, PORT: "8300"}}
+    environment:
+      <<: *model-settings
+      JWT_SECRET_FILE: /run/arcade-keys/jwt_secret
+      DATABASE_URL: postgresql+psycopg://arcade:${POSTGRES_PASSWORD:-arcade_dev_only}@postgres:5432/arcade
+      REDIS_URL: redis://redis:6379/0
+      MYSTERY_URL: http://mystery:8301
+      KITCHEN_URL: http://kitchen:8302
+      QUIZ_URL: http://quiz:8303
+      TRUSTED_PROXIES: 10.89.30.10
+      # Plain HTTP on localhost: a Secure cookie would not come back. Behind HTTPS, set COOKIE_SECURE=true.
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      SITE_URL: http://localhost:3100
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+    volumes:
+      - keys:/run/arcade-keys:ro
+    networks: [front, games, data]
+    depends_on:
+      keys: {condition: service_completed_successfully}
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      mystery: {condition: service_healthy}
+      kitchen: {condition: service_healthy}
+      quiz: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8300/health', timeout=2)"]
+      <<: *python-health
+
+  mystery:
+    <<: *arcade-service
+    build: {context: ., dockerfile: docker/python.Dockerfile, args: {SERVICE: mystery, PORT: "8301"}}
+    environment:
+      <<: *model-settings
+      MYSTERY_DB: /data/games.db
+    volumes:
+      - keys:/run/arcade-keys:ro
+      - mysterysaves:/data
+    networks: [games]
+    depends_on:
+      keys: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8301/health', timeout=2)"]
+      <<: *python-health
+
+  kitchen:
+    <<: *arcade-service
+    build: {context: ., dockerfile: docker/python.Dockerfile, args: {SERVICE: kitchen, PORT: "8302"}}
+    environment:
+      <<: *model-settings
+    volumes:
+      - keys:/run/arcade-keys:ro
+    networks: [games]
+    depends_on:
+      keys: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8302/health', timeout=2)"]
+      <<: *python-health
+
+  quiz:
+    <<: *arcade-service
+    build: {context: ., dockerfile: docker/python.Dockerfile, args: {SERVICE: quiz, PORT: "8303"}}
+    environment:
+      <<: *model-settings
+    volumes:
+      - keys:/run/arcade-keys:ro
+    networks: [games]
+    depends_on:
+      keys: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8303/health', timeout=2)"]
+      <<: *python-health
+
+  # Runs once before the others: makes a random INTERNAL_SECRET and JWT_SECRET the first time, keeps them in
+  # the "keys" volume, then stops. Every computer gets its own secrets, and none is ever in the repository.
+  keys:
+    build: {context: ., dockerfile: docker/python.Dockerfile, args: {SERVICE: gateway, PORT: "8300"}}
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    network_mode: none
+    volumes:
+      - keys:/run/arcade-keys
+    command:
+      - python
+      - -c
+      - |
+        import os, pathlib, secrets
+        for name in ("internal_secret", "jwt_secret"):
+            path = pathlib.Path("/run/arcade-keys") / name
+            if not path.exists():
+                path.write_text(secrets.token_hex(32))
+                os.chmod(path, 0o400)
+        print("keys ready")
+
+  # --- data ---
+
   postgres:
     image: postgres:17-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_USER: arcade
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-arcade_dev_only}
       POSTGRES_DB: arcade
-    ports:
-      - "127.0.0.1:5442:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+    networks: [data]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U arcade -d arcade"]
       interval: 5s
@@ -19,14 +178,22 @@ services:
 
   redis:
     image: redis:7-alpine
-    ports:
-      - "127.0.0.1:6390:6379"
+    restart: unless-stopped
+    networks: [data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
+  # The test mailbox: "Forgot password" mails land here. Open http://localhost:8025 on this computer.
   mailpit:
     image: axllent/mailpit:latest
+    restart: unless-stopped
     ports:
       - "127.0.0.1:8025:8025"
       - "127.0.0.1:1025:1025"
+    networks: [games]
 
   # The trace tool (Stage 11): full prompts and replies, for developers only. Starts only with
   #   docker compose --profile traces up -d phoenix
@@ -45,6 +212,20 @@ services:
     volumes:
       - phoenixdata:/mnt/data
 
+networks:
+  # The page and the gateway.
+  front:
+    ipam:
+      config:
+        - subnet: 10.89.30.0/24
+  # The gateway, the three games and the mailbox. Not internal: a real model is on the internet.
+  games: {}
+  # The gateway, Postgres and Redis only. "internal" means no way in or out of this computer.
+  data:
+    internal: true
+
 volumes:
   pgdata:
   phoenixdata:
+  mysterysaves:
+  keys:

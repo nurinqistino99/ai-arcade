@@ -26,3 +26,7 @@ reports/*
 mystery/saves/
 tools/
 /logs/
+
+# The player build (player/build.py) and its installers
+/dist/
+/web/dist

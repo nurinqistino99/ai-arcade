@@ -6,6 +6,9 @@ from fastapi import Header, HTTPException
 
 
 def load_settings(path=None):
+    # The player build's launcher passes every setting itself (ARCADE_NO_DOTENV=1): no .env file is read there.
+    if os.environ.get("ARCADE_NO_DOTENV") == "1":
+        return
     # "utf-8-sig" also reads a file that a Windows editor saved with an invisible BOM mark at the start;
     # without it the first line's name would not match and that setting would be missed.
     load_dotenv(path, encoding="utf-8-sig")
@@ -16,8 +19,17 @@ load_settings()
 DEFAULTS = {"LLM_PROVIDER": "fake", "LLM_MODEL": "fake", "LLM_API_KEY": "", "LLM_BASE_URL": ""}
 
 
+def from_file(name):
+    """Docker's way to pass a secret: NAME_FILE holds the path of a file with the value (docker-compose.yml)."""
+    path = os.environ.get(f"{name}_FILE", "").strip()
+    try:
+        return open(path, encoding="utf-8").read().strip() if path else ""
+    except OSError:
+        return ""
+
+
 def setting(name, default=None):
-    value = os.environ.get(name, "").strip()
+    value = os.environ.get(name, "").strip() or from_file(name)
     if value:
         return value
     if default is None:

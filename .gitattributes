@@ -1,0 +1,5 @@
+# Files read by Linux inside Docker (or by GitHub Actions) keep Linux line endings, even in a Windows clone.
+*.Dockerfile text eol=lf
+.dockerignore text eol=lf
+docker-compose*.yml text eol=lf
+*.sh text eol=lf
