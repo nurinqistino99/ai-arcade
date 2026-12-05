@@ -50,12 +50,21 @@ seen by that player. This is why the culprit and the quiz answer key are never s
 
 ## Proof: a sign-in captured over HTTP and over HTTPS
 
-TODO (me): capture with Wireshark on the loopback interface (Npcap with loopback support).
+Captured on 5 December 2026 with Wireshark 4 on Windows ("Adapter for loopback traffic capture", Npcap), using a
+throwaway test account made only for this (the Cookie header was kept folded so no sign-in token shows).
 
-1. HTTP: sign in at `http://127.0.0.1:8300/docs`. The password is readable in the capture. Screenshot:
-   `docs/security/capture_http.png`
-2. HTTPS: sign in at `https://localhost:8443/docs`. Only TLS records appear and the password is not readable.
-   Screenshot: `docs/security/capture_https.png`
+1. **HTTP** (`http://localhost:3100`, filter `tcp.port == 3100 && http.request.method == "POST"`): the
+   `POST /api/auth/register` request is plain text. Wireshark decodes the JSON body, and the email, username and
+   password are readable in the bytes. Anyone who can watch the network (shared Wi-Fi, a proxy) could read them.
+
+   ![HTTP capture: the password is readable](docs/security/capture_http.png)
+
+2. **HTTPS** (`https://localhost:8443`, Caddy in front of the website, filter `tcp.port == 8443`): the same sign-in
+   shows only `TLSv1.2 Application Data` records. The bytes are encrypted: no method, no path, no email, no password.
+
+   ![HTTPS capture: only encrypted TLS records](docs/security/capture_https.png)
+
+So on a real network the arcade must be served over HTTPS (Caddy here, with Secure cookies and HSTS).
 
 ## Dependency checks
 

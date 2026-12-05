@@ -101,13 +101,13 @@ Problems the real model showed, each fixed with a test first:
 What I noticed: with a strong model the "careless rookie" still answered every question right; the persona changes how Zippy talks more than what Zippy knows. The model writes the words; the scoreboard is still decided by code.
 Tip: `start_all.ps1` opens the three games in minimised windows; they must stay open.
 
-## Phase 10: Private traffic (code done; my Wireshark captures still to do)
+## Phase 10: Private traffic
 
 Think first: TODO (me): my answers to the five questions (what HTTP shows on Wi-Fi, why JavaScript encryption is not a fix, why secrets still never go to the page, why no-store, when the gateway-to-game traffic needs TLS).
 Built: a `Caddyfile` (reverse_proxy only, `tls internal`, HSTS, HTTP on 8080 redirects to HTTPS on 8443, admin API off); `start_all.ps1 -Https` refuses Caddy older than 2.11.9, starts Caddy and turns on Secure cookies; every gateway answer now has `Cache-Control: no-store` (a middleware); `gateway/tests/test_secret_scan.py` plays through every route and scans every body and header for passwords, hashes, emails, server secrets, a model key and stack traces, and checks the cookie flags.
 Found by the scan: `/health` and a few other answers had no `no-store`; fixed with the middleware.
 `SECURITY.md` has the Caddy version table and what each protection is checked by.
-Still to do: install Caddy 2.11.9+ in `tools\` and Wireshark (with Npcap loopback), then the two captures (HTTP readable, HTTPS not) into SECURITY.md.
+Captures done (2026-12-05, in SECURITY.md with `docs/security/capture_http.png` and `capture_https.png`): over HTTP the sign-up body with the password is readable in Wireshark; over HTTPS on 8443 only TLS Application Data appears. On the way I found the `Caddyfile` still pointed at the gateway (8300) from Phase 10, so https://localhost:8443 showed the gateway's Not Found; it now points at the website (3100).
 Tests: gateway 158 passed.
 
 ## Phase 11: The website (working version, Nuxt 4)
@@ -195,7 +195,7 @@ Dependency checks (2026-12-05, details in `SECURITY.md`): `pip-audit` found noth
 Local check (2026-12-05, Windows): the bundle started with its own Python only in 20 s (on another port, because my own arcade held 3100) and passed all 19 smoke-test steps; /api/docs was refused; closing it left no process; the logs held neither secret.
 Found on the way: (1) the kitchen did not start in the bundle (`No module named 'pywintypes'`): pywin32 needs its .pth file, which PYTHONPATH does not read, so each service now starts through `launcher.py --serve`, which makes its libraries a site folder. (2) `npm ci` in the build deleted most of `web/node_modules` while my own page server held one file; repaired with `npm install`, and the build now runs `npm ci` only on a fresh machine.
 GitHub Actions test run (2026-12-05, on this branch, no Release): the first run failed on both systems at the last build step, because compileall stopped on CrewAI's fill-in templates (`class {{crew_name}}():`), which are not Python. Compiling ahead now skips `templates` folders and is only a speed-up (test added). Second run: Windows and Linux both built, started on the practice model and passed all smoke-test steps on clean machines; Windows installer 308 MB, Linux .deb + .tar.gz 1003 MB (zipped). The temporary branch trigger was removed again; releases come from version tags.
-16e, Done when (2026-12-05): a fresh clone from GitHub into an empty folder, following DEVELOPING.md (`setup_all.ps1`, then `test_all.ps1`, with no .env), ended with "Everything passed": gateway 183, mystery 69, kitchen 126, quiz 91, shared/harness/player/repository 192, page 26, and the eval harness PASS for all three games. Docker compose: 19/19 smoke-test steps on port 3100's page. Player build: built, started and passed the smoke test on clean Windows and Linux machines (GitHub Actions). History: no .env and no real key (SECURITY.md). Still to do by me: add the GitHub repository variables, then push the first version tag; the Wireshark screenshots; fix the placeholder price in my own .env.
+16e, Done when (2026-12-05): a fresh clone from GitHub into an empty folder, following DEVELOPING.md (`setup_all.ps1`, then `test_all.ps1`, with no .env), ended with "Everything passed": gateway 183, mystery 69, kitchen 126, quiz 91, shared/harness/player/repository 192, page 26, and the eval harness PASS for all three games. Docker compose: 19/19 smoke-test steps on port 3100's page. Player build: built, started and passed the smoke test on clean Windows and Linux machines (GitHub Actions). History: no .env and no real key (SECURITY.md). Still to do by me: add the GitHub repository variables, then push the first version tag; fix the placeholder price in my own .env. (Wireshark screenshots: done, see Phase 10.)
 
 ## Phase 17: Decoration (my choices, code drafted with Claude)
 
