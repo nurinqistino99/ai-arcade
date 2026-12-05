@@ -2,6 +2,7 @@ from crewai.flow.flow import Flow, listen, or_, router, start
 from pydantic import BaseModel, Field
 
 import crew
+import logs
 import rules
 from models import Recipe
 
@@ -22,6 +23,8 @@ class CookState(BaseModel):
     progress: list[str] = Field(default_factory=list)
     model_steps: int = 0
     tokens: int = 0
+    request_id: str | None = None  # the click that started the order: every log line of the order carries it
+    player: str | None = None
 
 
 def recipe_text(recipe):
@@ -33,6 +36,10 @@ class CookingFlow(Flow[CookState]):
 
     def note(self, line):
         self.state.progress.append(line)
+
+    def log(self, level, event, **fields):
+        """A log line for this order. CrewAI runs steps on other threads, so the request ID comes from the state."""
+        logs.log_event(level, event, self.state.request_id, player=self.state.player, game="kitchen", **fields)
 
     def add_nutrition(self, dish):
         """The nutritionist works once, on the dish the player will see, after code has decided."""
@@ -64,6 +71,8 @@ class CookingFlow(Flow[CookState]):
         if not state.usable:
             state.reason = "The pantry inspector found nothing to cook with."
         self.note(f"Inspector: {len(state.usable)} usable, {len(state.rejected)} set aside.")
+        if state.rejected:  # how many, never the player's own text
+            self.log("WARNING", "items_set_aside", count=len(state.rejected))
 
     @listen(or_(inspect_pantry, "redo"))
     def cook(self):
@@ -84,6 +93,7 @@ class CookingFlow(Flow[CookState]):
         clashes = rules.unsafe(recipe_text(recipe), state.allergies)
         if clashes:
             state.reason = f"Refused for safety: the recipe contains {', '.join(clashes)}."
+            self.log("WARNING", "allergy_check_failed", allergens=clashes, attempt=state.attempt)
             self.note("Allergy check: failed. The dish will not be served.")
             return "refuse"
         self.note("Allergy check: passed.")
@@ -107,6 +117,7 @@ class CookingFlow(Flow[CookState]):
         self.state.served = self.state.rounds[-1]
         self.add_nutrition(self.state.served)
         self.note("Served!")
+        self.log("INFO", "dish_served", score=self.state.served["score"], attempts=self.state.attempt)
 
     @listen("refuse")
     def refuse_dish(self):
@@ -115,10 +126,12 @@ class CookingFlow(Flow[CookState]):
         if self.state.best:
             self.add_nutrition(self.state.best)
         self.note("Not served.")
+        self.log("INFO", "dish_refused", attempts=self.state.attempt, reason=self.state.reason)
 
 
-def run_order(ingredients, allergies, servings=2, cooking=None):
+def run_order(ingredients, allergies, servings=2, cooking=None, request_id=None, player=None):
     cooking = cooking or CookingFlow()
     cooking.kickoff(inputs={"ingredients": list(ingredients) if not isinstance(ingredients, str) else [ingredients],
-                            "allergies": list(allergies), "servings": servings})
+                            "allergies": list(allergies), "servings": servings,
+                            "request_id": request_id, "player": player})
     return cooking.state

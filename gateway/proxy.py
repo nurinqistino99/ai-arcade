@@ -5,6 +5,7 @@ import httpx
 from fastapi import HTTPException
 from fastapi.responses import JSONResponse, StreamingResponse
 
+import logs
 from arcade import setting
 
 SERVICES = {
@@ -92,7 +93,8 @@ async def relay(response):
 async def forward(game, path, method, player, body, on_report=None):
     if not allowed(game, path):
         raise HTTPException(404, "There is no such page in this game.")
-    headers = {"x-internal-secret": INTERNAL_SECRET, "x-player-id": player}
+    headers = {"x-internal-secret": INTERNAL_SECRET, "x-player-id": player,
+               "x-request-id": logs.current_request_id() or logs.new_request_id()}  # the same ID in the game
     if body:
         headers["content-type"] = "application/json"
     client = make_client(game)

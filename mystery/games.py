@@ -7,6 +7,7 @@ from langgraph.types import Command
 
 import case
 import guard
+import tracing
 from arcade import setting
 from graph import ModelDown, build_graph
 
@@ -121,7 +122,8 @@ def check(turn, state):
 
 def run(game_id, payload):
     try:
-        get_graph().invoke(payload, thread(game_id))
+        with tracing.trace("mystery.move", session_id=game_id):  # one trace per move, every prompt inside
+            get_graph().invoke(payload, thread(game_id))
     except ModelDown:
         raise GameError("The suspect is not answering right now. Please try again.", 503)
 
@@ -154,8 +156,9 @@ def stream_ask(game_id, owner, turn):
         raise GameError("Only questions can be streamed.")
 
     def words():
-        for chunk, meta in get_graph().stream({"turn": checked}, thread(game_id), stream_mode="messages"):
-            if meta.get("langgraph_node") in TALKING_NODES and chunk.content:
-                yield chunk.content
+        with tracing.trace("mystery.move", session_id=game_id):
+            for chunk, meta in get_graph().stream({"turn": checked}, thread(game_id), stream_mode="messages"):
+                if meta.get("langgraph_node") in TALKING_NODES and chunk.content:
+                    yield chunk.content
 
     return words()

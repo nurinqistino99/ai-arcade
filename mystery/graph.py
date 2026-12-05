@@ -1,5 +1,4 @@
 import operator
-import time
 from typing import Annotated, TypedDict
 
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -10,7 +9,7 @@ import case
 import case_search
 import guard
 import llm
-from recorder import record
+import logs
 
 GAME = "mystery"
 LAST_ANSWERS = 3
@@ -43,17 +42,18 @@ def say(who, text):
 
 
 def ask_model(step, messages):
+    """One model call, timed and recorded by logs.timed_model_call (the cost report and the logs agree)."""
     role = llm.role_for(step)
-    started = time.time()
-    try:
+
+    def call():
         reply = llm.get_llm(role).invoke(messages)
+        usage = getattr(reply, "usage_metadata", None) or {}
+        tokens_in, tokens_out = usage.get("input_tokens", 0), usage.get("output_tokens", 0)
+        return {"value": (reply.content, tokens_in + tokens_out), "input_tokens": tokens_in, "output_tokens": tokens_out}
+    try:
+        return logs.timed_model_call(GAME, step, None, call, model=llm.name_for(role))
     except Exception as error:
-        record(GAME, step, started, 0, 0, llm.name_for(role), outcome="error")
         raise ModelDown(step) from error
-    usage = getattr(reply, "usage_metadata", None) or {}
-    tokens_in, tokens_out = usage.get("input_tokens", 0), usage.get("output_tokens", 0)
-    record(GAME, step, started, tokens_in, tokens_out, llm.name_for(role))
-    return reply.content, tokens_in + tokens_out
 
 
 def ask_for_text(step, messages):
@@ -65,6 +65,7 @@ def ask_for_text(step, messages):
         text = guard.validate(reply, str, GAME)
         if text != UNCLEAR:
             return text, spent
+        logs.log_event("WARNING", "answer_rejected", None, game=GAME, step=step, reason="not plain text")
     return UNCLEAR, spent
 
 

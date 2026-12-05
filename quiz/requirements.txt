@@ -5,3 +5,9 @@ uvicorn[standard]
 python-dotenv
 pytest
 httpx
+arize-phoenix-otel
+openinference-instrumentation-google-adk
+# google-adk allows OpenTelemetry up to 1.45.2 only
+opentelemetry-api<=1.45.2
+opentelemetry-sdk<=1.45.2
+opentelemetry-exporter-otlp<=1.45.2

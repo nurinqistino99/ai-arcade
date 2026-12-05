@@ -4,6 +4,7 @@ import time
 import uuid
 
 import guard
+import logs
 import rules
 from flow import CookingFlow, run_order
 
@@ -29,6 +30,7 @@ class Job:
         self.player = player
         self.order = order
         self.flow = CookingFlow()
+        self.request_id = logs.current_request_id()  # the click that started the order, for its log lines
         self.started = time.monotonic()
         self.status = "running"
         self.done = threading.Event()
@@ -74,10 +76,14 @@ def release(job):
 
 def cook(job):
     try:
-        state = run_order(job.order["ingredients"], job.order["allergies"], job.order["servings"], job.flow)
+        with logs.request_context(job.request_id, job.player):
+            state = run_order(job.order["ingredients"], job.order["allergies"], job.order["servings"], job.flow,
+                              request_id=job.request_id, player=job.player)
         outcome = state.outcome or "failed"
-    except Exception:
+    except Exception as problem:
         outcome = "failed"
+        logs.log_event("ERROR", "order_failed", job.request_id, player=job.player, game="kitchen",
+                       reason=type(problem).__name__)
     with _lock:
         if job.status == "running":
             job.status = outcome

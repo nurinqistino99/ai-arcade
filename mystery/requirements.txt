@@ -7,3 +7,5 @@ langchain-openai
 python-dotenv
 pytest
 httpx
+arize-phoenix-otel
+openinference-instrumentation-langchain

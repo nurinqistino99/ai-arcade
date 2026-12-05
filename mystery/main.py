@@ -5,10 +5,14 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 import case
 import games
+import logs
+import tracing
 from arcade import from_gateway
 from graph import ModelDown
 
 app = FastAPI(title="Midnight Mansion")
+tracing.enable('mystery')  # full prompts to Phoenix, only if PHOENIX_COLLECTOR_ENDPOINT is set
+logs.watch(app, "mystery", from_gateway=True)  # one JSON line per request, with the request ID the gateway sent
 CODES = {400: "bad_request", 403: "forbidden", 404: "not_found", 409: "conflict", 422: "bad_request",
          503: "model_unavailable"}
 
@@ -19,11 +23,13 @@ def error(status, message):
 
 @app.exception_handler(games.GameError)
 async def game_error(request: Request, exc: games.GameError):
+    logs.note(request, reason=exc.message)
     return error(exc.status, exc.message)
 
 
 @app.exception_handler(StarletteHTTPException)
 async def http_error(request: Request, exc: StarletteHTTPException):
+    logs.note(request, reason=str(exc.detail))
     return error(exc.status_code, str(exc.detail))
 
 

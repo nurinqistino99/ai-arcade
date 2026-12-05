@@ -181,6 +181,7 @@ def print_game(game, summary, before):
 def child(args):
     game = args.child
     sys.path.insert(0, str(ROOT / game))
+    os.environ["LOG_LEVEL"] = "ERROR"  # the pass/fail lines stay readable
     if game == "mystery":
         os.environ["MYSTERY_DB"] = str(Path(tempfile.mkdtemp()) / "evals.db")
     import arcade  # loads .env

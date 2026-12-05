@@ -12,6 +12,7 @@ import accounts
 import config
 import db
 import limits
+import logs
 import proxy
 import results
 import security
@@ -32,6 +33,7 @@ async def lifespan(app):
 
 
 app = FastAPI(title="AI Arcade gateway", lifespan=lifespan)
+logs.watch(app, "gateway")  # one JSON line per request, and a new request ID for every click
 
 
 @app.middleware("http")
@@ -49,16 +51,19 @@ def error(status, message, headers=None):
 
 @app.exception_handler(accounts.AccountError)
 async def account_error(request: Request, exc: accounts.AccountError):
+    logs.note(request, reason=exc.message)
     return error(exc.status, exc.message)
 
 
 @app.exception_handler(StarletteHTTPException)
 async def http_error(request: Request, exc: StarletteHTTPException):
+    logs.note(request, reason=str(exc.detail))
     return error(exc.status_code, str(exc.detail), getattr(exc, "headers", None))
 
 
 @app.exception_handler(RequestValidationError)
 async def bad_body(request: Request, exc: RequestValidationError):
+    logs.note(request, reason="invalid body")
     return error(422, "Some fields are missing or too long.")
 
 

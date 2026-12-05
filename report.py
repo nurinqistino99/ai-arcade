@@ -15,7 +15,6 @@ import csv
 import json
 import math
 import os
-import re
 import shutil
 import statistics
 import subprocess
@@ -27,6 +26,7 @@ from datetime import date as Date, datetime, timezone
 from pathlib import Path
 
 import arcade  # loads .env (prices and models)
+from recorder import cost, price  # one price rule for the report and the logs (shared/recorder.py)
 
 ROOT = Path(__file__).resolve().parent
 REPORTS = ROOT / "reports"
@@ -68,21 +68,6 @@ def percentile(values, share):
         return 0.0
     ordered = sorted(values)
     return ordered[max(0, math.ceil(share * len(ordered)) - 1)]
-
-
-def price(kind, model=None):
-    """The price per million tokens from .env: the model's own price if set, otherwise the default, otherwise 0."""
-    name = f"PRICE_{kind}_PER_M"
-    if model:
-        own = os.environ.get(f"{name}_{re.sub(r'[^A-Z0-9]', '_', str(model).upper())}", "").strip()
-        if own:
-            return float(own)
-    return float(os.environ.get(name, "").strip() or 0)
-
-
-def cost(call):
-    return (call["input_tokens"] * price("INPUT", call["model"])
-            + call["output_tokens"] * price("OUTPUT", call["model"])) / 1_000_000
 
 
 def runs_from_calls(calls):
@@ -168,6 +153,7 @@ def play_one(game, scenario):
 def play_child(args):
     """--play: runs in the game's own .venv. Plays warm-up + counted runs, stops at the spending limit."""
     sys.path.insert(0, str(ROOT / args.play))
+    os.environ["LOG_LEVEL"] = "ERROR"  # the progress lines stay readable; model calls are in the CSV
     if args.play == "mystery":
         os.environ["MYSTERY_DB"] = str(Path(tempfile.mkdtemp()) / "report.db")
     import recorder

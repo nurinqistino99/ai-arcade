@@ -28,5 +28,23 @@ services:
       - "127.0.0.1:8025:8025"
       - "127.0.0.1:1025:1025"
 
+  # The trace tool (Stage 11): full prompts and replies, for developers only. Starts only with
+  #   docker compose --profile traces up -d phoenix
+  # Only this computer can open it (127.0.0.1), sign-in is on, and traces are deleted after 7 days.
+  phoenix:
+    image: arizephoenix/phoenix:latest
+    profiles: ["traces"]
+    environment:
+      PHOENIX_ENABLE_AUTH: "true"
+      PHOENIX_SECRET: ${PHOENIX_SECRET:-}
+      PHOENIX_DEFAULT_ADMIN_INITIAL_PASSWORD: ${PHOENIX_ADMIN_PASSWORD:-}
+      PHOENIX_DEFAULT_RETENTION_POLICY_DAYS: "7"
+      PHOENIX_WORKING_DIR: /mnt/data
+    ports:
+      - "127.0.0.1:6006:6006"
+    volumes:
+      - phoenixdata:/mnt/data
+
 volumes:
   pgdata:
+  phoenixdata:

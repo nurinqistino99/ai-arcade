@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 import config
 import limits
+import logs
 from accounts import digest
 from arcade import setting
 from db import RefreshToken, User, as_utc, get_db, now
@@ -111,6 +112,7 @@ def current_player(request: Request, db: Session = Depends(get_db)):
     if user is None or claims.get("ver") != user.token_version:
         raise refused()
     request.state.claims = claims
+    logs.note(request, player=user.game_id)  # the Game ID in the log line, never the email
     return user
 
 
