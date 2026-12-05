@@ -52,3 +52,11 @@ def test_case_search_finds_the_right_document():
 
 def test_case_search_returns_nothing_for_unrelated_questions():
     assert case_search.search("What is the capital of France?") == []
+
+
+# --- Phase 17 (decoration): two public facts the new page shows. No rule changes. ---
+
+def test_public_case_gives_each_suspects_speaking_style_and_still_no_secret():
+    suspects = case.public_case()["suspects"]
+    assert all(set(s) == {"id", "name", "role", "alibi", "voice"} for s in suspects)
+    assert {s["id"]: s["voice"] for s in suspects} == {s_id: s["voice"] for s_id, s in case.SUSPECTS.items()}

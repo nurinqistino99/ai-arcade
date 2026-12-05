@@ -11,6 +11,7 @@ SUSPECTS = {s["id"]: s for s in PUBLIC["suspects"]}
 ROOMS = {r["id"]: r for r in PUBLIC["rooms"]}
 WEAPONS = {w["id"]: w for w in PUBLIC["weapons"]}
 CLUES = {clue["id"]: clue["text"] for room in PUBLIC["rooms"] for clue in room["clues"]}
+CLUE_ROOMS = {clue["id"]: room["id"] for room in PUBLIC["rooms"] for clue in room["clues"]}
 
 
 def clue_texts(clue_ids):
@@ -26,7 +27,8 @@ def public_case():
     return {
         "title": PUBLIC["title"],
         "intro": PUBLIC["intro"],
-        "suspects": [{"id": s["id"], "name": s["name"], "role": s["role"], "alibi": s["alibi"]}
+        # "voice" is how a suspect speaks (for the page's portraits). Never "knows" or "hides", never the solution.
+        "suspects": [{"id": s["id"], "name": s["name"], "role": s["role"], "alibi": s["alibi"], "voice": s["voice"]}
                      for s in PUBLIC["suspects"]],
         "rooms": [{"id": r["id"], "name": r["name"]} for r in PUBLIC["rooms"]],
         "weapons": [{"id": w["id"], "name": w["name"]} for w in PUBLIC["weapons"]],
