@@ -12,7 +12,6 @@ name: Player build
 on:
   push:
     tags: ["v*"]
-    branches: ["stage-16-handin"]  # TEMPORARY: a test run before the first release. Remove before merging.
   workflow_dispatch:
 
 permissions:
