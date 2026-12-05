@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { STATIONS, attemptText, lastLineFor, stationOf } from '~/utils/kitchen'
+import { STATIONS, attemptText, foodPicture, lastLineFor, reactionFor, stationOf } from '~/utils/kitchen'
 
 const { allergens, order, problem, busy, load, place, newOrder } = useKitchen()
 const form = reactive({ fridge: '', allergies: [] as string[], servings: 2 })
@@ -17,6 +17,12 @@ function toggleItem(item: string) {
 // Which station is working now: from the job's latest progress line, only while cooking.
 const working = computed(() => order.value?.status === 'running' ? stationOf(order.value.progress?.at(-1)) : null)
 const tries = computed(() => attemptText(order.value?.progress ?? []))
+
+// When the critic's score arrives, the crowd reacts: boo (5 or less), hmm (6-7) or yeay (8-10).
+const { react } = useSound()
+const reaction = computed(() => order.value && order.value.status !== 'running' && dish.value ? reactionFor(dish.value.score) : null)
+const REACTION = { boo: { icon: '👎', word: 'Boooo!', colour: 'var(--color-danger)' }, hmm: { icon: '🤔', word: 'Hmm…', colour: 'var(--color-warn)' }, yeay: { icon: '🎉', word: 'Yeay!', colour: 'var(--color-ok)' } }
+watch(reaction, (now, before) => { if (now && !before) react(now) })
 
 function cook() {
   // One item per line or comma. The kitchen checks the list again (at most 30 items, 60 letters each).
@@ -43,31 +49,45 @@ function cook() {
 
     <form v-if="!order" class="grid gap-4 lg:grid-cols-[3fr_2fr]" @submit.prevent="cook">
       <div class="glass p-5 flex flex-col gap-3">
-        <h2 class="font-display text-2xl font-bold">🧊 Your fridge</h2>
-        <div class="flex flex-wrap gap-2" aria-label="Quick add">
-          <button v-for="item in QUICK" :key="item" type="button" class="chip capitalize" :aria-pressed="inFridge.includes(item)" @click="toggleItem(item)">{{ item }}</button>
-        </div>
-        <label class="label">Or type your items (one per line or comma)
-          <textarea v-model="form.fridge" class="field font-normal" rows="4" required maxlength="2000" placeholder="eggs, rice, spinach, chicken" />
-        </label>
-        <label class="label">Servings
-          <input v-model.number="form.servings" class="field w-28 font-normal" type="number" min="1" max="8" required>
+        <h2 class="font-display text-2xl font-bold"><span class="step-no">1</span> Fill your fridge</h2>
+        <p class="hint -mt-2">Tap the food to put it in. Tap again to take it out.</p>
+        <KitchenFridge :items="QUICK" :chosen="inFridge" @toggle="toggleItem" />
+        <label class="label mt-2">Or type your own food (one per line or comma)
+          <textarea v-model="form.fridge" class="field font-normal" rows="3" required maxlength="2000" placeholder="eggs, rice, spinach, chicken" />
         </label>
       </div>
 
-      <!-- The order ticket: the allergies are pinned at the top. -->
-      <div class="glass p-5 flex flex-col gap-3 border-dashed">
-        <h2 class="font-display text-2xl font-bold">🧾 Order ticket</h2>
-        <fieldset>
-          <legend class="font-bold mb-2">Allergies: the kitchen will never serve these</legend>
-          <div class="flex flex-wrap gap-2">
-            <label v-for="name in allergens" :key="name" class="chip capitalize cursor-pointer">
-              <input v-model="form.allergies" type="checkbox" :value="name" class="sr-only"> {{ name }}
-            </label>
+      <!-- The order ticket: a paper slip with your food, the servings and the allergies pinned at the top. -->
+      <div class="flex flex-col gap-4">
+        <div class="glass p-5 flex flex-col gap-3">
+          <h2 class="font-display text-2xl font-bold"><span class="step-no">2</span> Check the order ticket</h2>
+          <div class="ticket text-night rounded-t-md px-4 pt-4 pb-6 font-mono text-sm">
+            <p class="text-center font-bold tracking-widest">★ FRIDGE WARS KITCHEN ★</p>
+            <p class="text-center text-xs mb-2">ORDER FOR {{ form.servings }} {{ form.servings === 1 ? 'PERSON' : 'PEOPLE' }}</p>
+            <p class="border-t border-dashed border-slate-400 pt-2 font-bold">FOOD IN</p>
+            <p v-if="!inFridge.length" class="text-slate-500 italic">Nothing yet: tap the fridge.</p>
+            <ul class="grid grid-cols-2 gap-x-3">
+              <li v-for="item in inFridge" :key="item" class="truncate capitalize">{{ foodPicture(item) === 'tofu' ? '⬜' : foodPicture(item) }} {{ item }}</li>
+            </ul>
+            <p class="border-t border-dashed border-slate-400 mt-2 pt-2 font-bold">ALLERGIES</p>
+            <p :class="form.allergies.length ? 'text-red-700 font-bold uppercase' : 'text-slate-500 italic'">{{ form.allergies.length ? '⚠ ' + form.allergies.join(', ') : 'None ticked' }}</p>
           </div>
-        </fieldset>
-        <p v-if="form.allergies.length"><StatusBadge kind="warn">Allergies: {{ form.allergies.join(', ') }}</StatusBadge></p>
-        <button class="btn btn-game btn-lg mt-auto" :disabled="busy">{{ busy ? 'Sending to the kitchen…' : '🔥 Start cooking' }}</button>
+          <fieldset>
+            <legend class="font-bold mb-2">Allergies: the kitchen will never serve these</legend>
+            <div class="flex flex-wrap gap-2">
+              <label v-for="name in allergens" :key="name" class="chip capitalize cursor-pointer">
+                <input v-model="form.allergies" type="checkbox" :value="name" class="sr-only"> {{ name }}
+              </label>
+            </div>
+          </fieldset>
+          <label class="label">Servings
+            <input v-model.number="form.servings" class="field w-28 font-normal" type="number" min="1" max="8" required>
+          </label>
+        </div>
+        <div class="glass p-5 flex flex-col gap-3">
+          <h2 class="font-display text-2xl font-bold"><span class="step-no">3</span> Cook!</h2>
+          <button class="btn btn-game btn-lg" :disabled="busy">{{ busy ? 'Sending to the kitchen…' : '🔥 Start cooking' }}</button>
+        </div>
       </div>
     </form>
 
@@ -76,13 +96,25 @@ function cook() {
       <div class="grid gap-3 grid-cols-2 lg:grid-cols-4" aria-live="polite">
         <div v-for="station in STATIONS" :key="station.id" class="card text-center"
              :style="working === station.id ? 'border-color: var(--accent); box-shadow: 0 0 28px var(--accent)' : ''">
-          <p class="text-5xl" :class="{ float: working === station.id }" aria-hidden="true">{{ station.icon }}</p>
+          <KitchenStation :station="station.id" :working="working === station.id" />
           <p class="font-bold">{{ station.name }}</p>
           <p class="hint">{{ station.place }}</p>
           <p v-if="working === station.id" class="text-accent font-bold">● Working</p>
           <p v-if="lastLineFor(order.progress ?? [], station.id)" class="text-sm mt-1">“{{ lastLineFor(order.progress ?? [], station.id) }}”</p>
           <p v-else class="hint text-sm mt-1">Not reported yet</p>
         </div>
+      </div>
+
+      <!-- While cooking: you at the stove, with the kitchen's latest real progress line. -->
+      <div v-if="order.status === 'running'" class="glass p-4">
+        <KitchenCooking :items="inFridge" :line="order.progress?.at(-1)" />
+      </div>
+
+      <!-- The crowd's reaction to the critic's score. -->
+      <div v-if="reaction" :key="reaction" class="reaction card text-center py-4" :style="{ borderColor: REACTION[reaction].colour }" role="status">
+        <span class="text-6xl inline-block react-icon" :class="`react-${reaction}`" aria-hidden="true">{{ REACTION[reaction].icon }}</span>
+        <p class="font-display text-4xl font-extrabold glow-title" :style="{ color: REACTION[reaction].colour }">{{ REACTION[reaction].word }}</p>
+        <p class="hint">The crowd reacts to {{ dish!.score }}/10.</p>
       </div>
 
       <div class="glass p-5" aria-live="polite">
@@ -150,4 +182,22 @@ function cook() {
 /* The stars appear one by one (a slow reveal, not a flash). */
 .star { animation: pop 300ms both; }
 @keyframes pop { from { opacity: 0; transform: scale(0.4); } }
+.step-no {
+  display: inline-flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; margin-right: 0.3rem;
+  border-radius: 99px; background: var(--accent); color: #0b1026; font-size: 1.1rem; vertical-align: middle;
+}
+/* The order ticket: a paper slip with a torn bottom edge. */
+.ticket {
+  background: #fffbeb; box-shadow: 0 8px 18px rgb(0 0 0 / 0.35); transform: rotate(-1deg);
+  -webkit-mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 16px 100%;
+  mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 16px 100%;
+}
+/* The crowd: thumbs down sinks, the thinking face tilts, the party popper bounces. */
+.reaction { animation: pop 400ms cubic-bezier(.2, 1.5, .5, 1) both; }
+.react-boo { animation: sink 1s ease-in-out infinite alternate; }
+.react-hmm { animation: think 1.6s ease-in-out infinite; }
+.react-yeay { animation: party 0.5s ease-in-out infinite alternate; }
+@keyframes sink { to { transform: translateY(8px) rotate(-10deg); } }
+@keyframes think { 50% { transform: rotate(-12deg); } }
+@keyframes party { to { transform: translateY(-12px) scale(1.15) rotate(8deg); } }
 </style>

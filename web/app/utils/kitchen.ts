@@ -29,3 +29,26 @@ export function lastLineFor(progress: string[], station: Station) {
   const line = [...progress].reverse().find(item => stationOf(item) === station)
   return line ? line.slice(line.indexOf(':') + 1).trim() : ''
 }
+
+// A picture for each food in the fridge, found by a word in its name ("2 tomatoes" -> tomato).
+// Tofu has no emoji, so the page draws it ('tofu'). Food the list does not know gets a plain jar.
+const FOOD: [string, string][] = [
+  ['egg', '🥚'], ['rice', '🍚'], ['spinach', '🥬'], ['chicken', '🍗'], ['tomato', '🍅'], ['cheese', '🧀'],
+  ['onion', '🧅'], ['pasta', '🍝'], ['noodle', '🍜'], ['milk', '🥛'], ['tofu', 'tofu'], ['carrot', '🥕'],
+  ['potato', '🥔'], ['garlic', '🧄'], ['bread', '🍞'], ['butter', '🧈'], ['fish', '🐟'], ['beef', '🥩'],
+  ['meat', '🥩'], ['shrimp', '🦐'], ['prawn', '🦐'], ['udang', '🦐'], ['crab', '🦀'], ['mushroom', '🍄'],
+  ['corn', '🌽'], ['pepper', '🫑'], ['chili', '🌶️'], ['chilli', '🌶️'], ['cucumber', '🥒'], ['broccoli', '🥦'],
+  ['apple', '🍎'], ['banana', '🍌'], ['lemon', '🍋'], ['lime', '🍋'], ['peanut', '🥜'], ['bean', '🫘'],
+  ['avocado', '🥑'], ['lettuce', '🥬'], ['cabbage', '🥬'], ['bacon', '🥓'], ['sausage', '🌭'], ['honey', '🍯'],
+]
+export function foodPicture(item: string) {
+  const name = item.toLowerCase()
+  return FOOD.find(([word]) => name.includes(word))?.[1] ?? '🫙'
+}
+
+// The crowd's sound for the critic's score (the score comes from the server): 5 or less boo, 6-7 hmm, 8-10 yeay.
+export type Reaction = 'boo' | 'hmm' | 'yeay'
+export function reactionFor(score: number): Reaction {
+  if (score <= 5) return 'boo'
+  return score <= 7 ? 'hmm' : 'yeay'
+}

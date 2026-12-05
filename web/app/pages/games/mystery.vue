@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { speakerOf } from '~/utils/mystery'
+
 const { story, game, problem, busy, talking, load, start, ask, act, leave } = useMystery()
 const turn = reactive({ suspect: '', question: '', room: '', files: '', accuseSuspect: '', accuseWeapon: '' })
 const playing = computed(() => game.value?.status === 'playing')
@@ -9,13 +11,13 @@ onMounted(load)
 const most = ref(0)
 watch(() => game.value?.questions_left, (left) => { most.value = Math.max(most.value, left ?? 0) }, { immediate: true })
 const roomName = (id?: string) => story.value?.rooms.find(room => room.id === id)?.name ?? ''
+const { avatar } = useAvatar()
+// Who said each line, so the chat can show the right character next to it.
+const speaker = (who: string) => speakerOf(who, story.value?.suspects ?? [])
+// The suspect being questioned right now: their mouth moves while the answer appears.
+const asking = ref('')
+const asked = computed(() => story.value?.suspects.find(suspect => suspect.id === (asking.value || turn.suspect)))
 const suspectName = (id: string) => story.value?.suspects.find(suspect => suspect.id === id)?.name ?? id
-// Each room's own look, by its name in the case (decoration only).
-const ROOM_LOOK: Record<string, { icon: string; colour: string }> = {
-  Library: { icon: '📚', colour: '#7c3aed' }, Kitchen: { icon: '🍽️', colour: '#c2410c' },
-  Conservatory: { icon: '🌿', colour: '#15803d' }, 'Dining Room': { icon: '🕯️', colour: '#a16207' },
-}
-const look = (name: string) => ROOM_LOOK[name] ?? { icon: '🚪', colour: '#334155' }
 // Counts and marks from what the server sent: clues found per room, the last room searched, who has answered.
 const cluesIn = (roomId: string) => game.value?.clues.filter(clue => clue.room === roomId).length ?? 0
 const lastRoom = computed(() => game.value?.searched.at(-1))
@@ -27,7 +29,9 @@ function chooseSuspect(id: string) {
 }
 
 async function sendQuestion() {
+  asking.value = turn.suspect
   await ask(turn.suspect, turn.question)
+  asking.value = ''
   if (!problem.value) turn.question = ''
 }
 async function sendFiles() {
@@ -94,8 +98,9 @@ async function sendFiles() {
             <button class="card card-pick w-full h-full text-left flex flex-col gap-1" :aria-pressed="turn.suspect === suspect.id"
                     :aria-selected="turn.suspect === suspect.id" :disabled="!playing || !!game.pending" @click="chooseSuspect(suspect.id)">
               <span class="flex items-center gap-2">
-                <span aria-hidden="true" class="w-12 h-12 rounded-full flex items-center justify-center font-display text-xl font-extrabold text-night shrink-0"
-                      style="background: var(--accent)">{{ suspect.name.charAt(0) }}</span>
+                <span class="portrait shrink-0 rounded-2xl flex items-end justify-center w-16 h-20 overflow-hidden">
+                  <SuspectFigure :id="suspect.id" :talk="!!talking && asking === suspect.id" :size="56" />
+                </span>
                 <span><strong class="text-lg">{{ suspect.name }}</strong><br><span class="hint">{{ suspect.role }}</span></span>
               </span>
               <span class="text-sm">“{{ suspect.alibi }}”</span>
@@ -111,14 +116,34 @@ async function sendFiles() {
       </div>
 
       <div class="grid gap-4 lg:grid-cols-[3fr_2fr]">
-        <div class="glass p-5 flex flex-col gap-2 max-h-[30rem] overflow-y-auto" aria-live="polite">
-          <h2 class="font-display text-2xl font-bold">📜 Case notes</h2>
-          <p v-if="!game.history.length" class="hint">Nothing yet. Ask a suspect a question to begin.</p>
-          <p v-for="(line, index) in game.history" :key="index" class="rounded-xl px-3 py-2"
-             :class="line.who === 'Detective' ? 'bg-cyan/10 self-end max-w-[90%]' : 'bg-white/5 max-w-[90%]'">
-            <strong :class="line.who === 'Detective' ? 'text-cyan' : 'text-accent'">{{ line.who }}:</strong> {{ line.text }}
-          </p>
-          <p v-if="talking" class="rounded-xl px-3 py-2 bg-white/5 max-w-[90%]"><strong class="text-accent">…</strong> {{ talking }}<span class="animate-pulse">▌</span></p>
+        <div class="glass p-0 flex flex-col overflow-hidden">
+          <!-- The interrogation room: you face the suspect under a swinging lamp. -->
+          <div class="interrogation relative flex items-end justify-between px-6 pt-8 pb-2" aria-hidden="true">
+            <span class="lamp" />
+            <div class="flex flex-col items-center"><AvatarFigure :avatar="avatar" :size="58" /><span class="text-xs font-bold text-cyan">YOU</span></div>
+            <p class="self-center font-display text-lg font-bold text-center px-2">{{ asked ? (talking && asking ? `${asked.name} is answering…` : `Questioning ${asked.name}`) : 'Pick a suspect to question' }}</p>
+            <div class="flex flex-col items-center scale-x-[-1]"><SuspectFigure v-if="asked" :id="asked.id" :talk="!!talking" :size="58" /><span v-else class="text-5xl scale-x-[-1]">❔</span></div>
+          </div>
+          <div class="chat flex flex-col gap-3 p-4 max-h-[26rem] overflow-y-auto" aria-live="polite">
+            <h2 class="font-display text-2xl font-bold">📜 Case notes</h2>
+            <p v-if="!game.history.length" class="hint">Nothing yet. Ask a suspect a question to begin.</p>
+            <template v-for="(line, index) in game.history" :key="index">
+              <p v-if="speaker(line.who) === 'narrator'" class="say narrator">🕯️ {{ line.text }}</p>
+              <p v-else-if="speaker(line.who) === 'clue'" class="say clue">🔍 <strong>Clue:</strong> {{ line.text }}</p>
+              <div v-else class="say-row" :class="{ mine: speaker(line.who) === 'detective' }">
+                <span class="face" aria-hidden="true">
+                  <AvatarFigure v-if="speaker(line.who) === 'detective'" :avatar="avatar" :size="34" />
+                  <span v-else-if="speaker(line.who) === 'files'" class="text-3xl">📓</span>
+                  <SuspectFigure v-else :id="speaker(line.who)" :size="34" />
+                </span>
+                <p class="say bubble"><strong :class="speaker(line.who) === 'detective' ? 'text-cyan' : 'text-accent'">{{ speaker(line.who) === 'detective' ? 'You' : line.who }}</strong><br>{{ line.text }}</p>
+              </div>
+            </template>
+            <div v-if="talking" class="say-row">
+              <span class="face" aria-hidden="true"><SuspectFigure v-if="asking" :id="asking" :talk="true" :size="34" /></span>
+              <p class="say bubble"><strong class="text-accent">{{ asked?.name ?? '…' }}</strong><br>{{ talking }}<span class="animate-pulse">▌</span></p>
+            </div>
+          </div>
         </div>
 
         <!-- Evidence board: found clues pinned with red string, each with the room it came from. -->
@@ -139,19 +164,9 @@ async function sendFiles() {
       <!-- The mansion map: rooms stay in fog until searched. Clicking a room searches it. -->
       <div class="glass p-5">
         <h2 class="font-display text-2xl font-bold mb-3">🗺️ Mansion map</h2>
-        <div class="grid gap-3 grid-cols-2 sm:grid-cols-3">
-          <button v-for="room in story?.rooms" :key="room.id" class="card card-pick text-left min-h-28 relative overflow-hidden"
-                  :style="{ backgroundImage: `linear-gradient(135deg, ${look(room.name).colour}66, transparent 70%)` }"
-                  :aria-selected="lastRoom === room.id"
-                  :disabled="busy || !playing || !!game.pending || game.searched.includes(room.id)"
-                  @click="act('search', { room: room.id })">
-            <span v-if="!game.searched.includes(room.id)" aria-hidden="true" class="absolute inset-0 bg-gradient-to-br from-white/25 to-transparent backdrop-blur-[3px]" />
-            <span aria-hidden="true" class="relative text-3xl">{{ look(room.name).icon }}</span>
-            <strong class="relative block text-lg">{{ room.name }}</strong>
-            <span class="relative text-sm block">{{ game.searched.includes(room.id) ? `✔ Searched · ${cluesIn(room.id)} clue${cluesIn(room.id) === 1 ? '' : 's'} found` : '☁️ In fog: click to search' }}</span>
-            <span v-if="lastRoom === room.id" class="relative text-sm text-accent font-bold">📍 You are here</span>
-          </button>
-        </div>
+        <MansionMap :rooms="story?.rooms ?? []" :searched="game.searched" :here="lastRoom" :clues="cluesIn"
+                    :locked="busy || !playing || !!game.pending" @search="room => act('search', { room })" />
+        <p class="hint mt-2 text-center">Click a room in the fog to search it. 📍 shows where you searched last.</p>
       </div>
 
       <div v-if="playing && !game.pending" class="grid gap-4 md:grid-cols-2">
@@ -191,3 +206,23 @@ async function sendFiles() {
     </template>
   </section>
 </template>
+
+<style scoped>
+.portrait { background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--accent) 35%, transparent), rgb(255 255 255 / 0.04)); }
+/* The interrogation room: a dark wall, a lamp swinging over the table. */
+.interrogation { background: linear-gradient(#1a1033, #0d0a1f); border-bottom: 3px solid #3f2a1d; }
+.lamp { position: absolute; left: 50%; top: 0; width: 2px; height: 1.6rem; background: #64748b; transform-origin: top; animation: lamp 3s ease-in-out infinite; }
+.lamp::after { content: ''; position: absolute; left: -14px; top: 1.5rem; width: 30px; height: 14px; border-radius: 15px 15px 0 0; background: #facc15;
+  box-shadow: 0 10px 60px 20px rgb(250 204 21 / 0.25); }
+@keyframes lamp { 0%, 100% { transform: rotate(10deg); } 50% { transform: rotate(-10deg); } }
+/* Chat bubbles pop in; yours on the right, the others on the left. */
+.say { animation: say-in 350ms cubic-bezier(.2, 1.4, .5, 1) both; }
+@keyframes say-in { from { opacity: 0; transform: translateY(10px) scale(0.92); } }
+.say-row { display: flex; align-items: flex-end; gap: 0.5rem; max-width: 92%; }
+.say-row.mine { flex-direction: row-reverse; align-self: flex-end; }
+.face { flex-shrink: 0; width: 2.4rem; display: flex; justify-content: center; }
+.bubble { position: relative; border-radius: 1.1rem 1.1rem 1.1rem 0.3rem; padding: 0.55rem 0.85rem; background: rgb(255 255 255 / 0.07); border: 1px solid rgb(255 255 255 / 0.1); }
+.mine .bubble { border-radius: 1.1rem 1.1rem 0.3rem 1.1rem; background: rgb(34 211 238 / 0.12); border-color: rgb(34 211 238 / 0.35); }
+.narrator { align-self: center; text-align: center; font-style: italic; color: rgb(255 255 255 / 0.75); max-width: 90%; }
+.clue { align-self: center; background: #fffbeb; color: #0b1026; border-radius: 6px; padding: 0.4rem 0.8rem; transform: rotate(-1deg); box-shadow: 0 4px 10px rgb(0 0 0 / 0.3); }
+</style>

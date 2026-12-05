@@ -290,6 +290,14 @@ The model-agnostic feature was already implemented in the backend.
 - The end screen is a real podium (2nd, 1st, 3rd) that rises step by step; players with the same score share a step. `web/app/utils/quiz.ts` decides only where people stand; the scores and winners still come from the server.
 - Tests: `web/tests/quiz.test.ts` (places with ties, podium order, moods, every music file exists).
 
+### Fridge Wars and Midnight Mansion animations
+- Fridge Wars: a real-looking fridge whose door swings open, with pictures of the food on glass shelves (`KitchenFridge.vue`; `foodPicture` in `utils/kitchen.ts`), an order ticket like a paper receipt, and numbered steps (1 fill the fridge, 2 check the ticket, 3 cook).
+- While cooking, my avatar wears a chef's hat and stirs a pot while the food flies in (`KitchenCooking.vue`); each station has its own moving scene (`KitchenStation.vue`).
+- After the critic's score the crowd reacts: 5 or less "boo", 6-7 "hmm", 8-10 "yeay" (`reactionFor`). The sounds are made by the browser (Web Audio) and only play when Sound is on in Settings.
+- Midnight Mansion: each suspect is a cute moving character (`SuspectFigure.vue`) whose mouth moves while answering; the case notes are chat bubbles between me and the suspect, under a swinging lamp in an interrogation room (`speakerOf` in `utils/mystery.ts`).
+- The map is a floor plan seen from above (`MansionMap.vue`): four rooms around a hall with the staircase, a ticking clock and the entrance; each room moves (books, steam, rain on the glass, a swinging chandelier) and unsearched rooms are in drifting fog.
+- Tests: `web/tests/kitchen.test.ts` and `web/tests/mystery.test.ts`; 108 web tests pass. The games' rules are unchanged: the server still decides everything.
+
 ---
 
 # Final Reflection

@@ -71,7 +71,48 @@ export function useSound() {
       tone.stop(audio.currentTime + seconds)
     } catch { /* no sound is fine */ }
   }
-  return { play }
+  // The crowd after the critic's score (utils/kitchen.ts reactionFor): made by the browser, no sound files.
+  // boo: a few low voices sliding down; hmm: one soft hum that rises and falls; yeay: voices jumping up, with a cheer.
+  function react(name: 'boo' | 'hmm' | 'yeay') {
+    if (!prefs.value.sound || !import.meta.client) return
+    try {
+      audio ??= new AudioContext()
+      const now = audio.currentTime
+      const loud = 0.12 * prefs.value.volume / 0.3
+      const voice = (from: number, to: number, start: number, seconds: number, type: OscillatorType, wobble = 0) => {
+        const tone = audio!.createOscillator()
+        const volume = audio!.createGain()
+        const soft = audio!.createBiquadFilter() // takes the buzz off, so it sounds more like a voice
+        soft.type = 'lowpass'
+        soft.frequency.value = 900
+        tone.type = type
+        tone.frequency.setValueAtTime(from, now + start)
+        tone.frequency.linearRampToValueAtTime(to, now + start + seconds)
+        if (wobble) { // a little shake in the voice
+          const shake = audio!.createOscillator()
+          const depth = audio!.createGain()
+          shake.frequency.value = 6
+          depth.gain.value = wobble
+          shake.connect(depth).connect(tone.frequency)
+          shake.start(now + start)
+          shake.stop(now + start + seconds)
+        }
+        volume.gain.setValueAtTime(0.0001, now + start)
+        volume.gain.exponentialRampToValueAtTime(loud, now + start + 0.08)
+        volume.gain.exponentialRampToValueAtTime(0.0001, now + start + seconds)
+        tone.connect(soft).connect(volume).connect(audio!.destination)
+        tone.start(now + start)
+        tone.stop(now + start + seconds)
+      }
+      if (name === 'boo') [190, 200, 215].forEach((pitch, n) => voice(pitch, pitch * 0.7, n * 0.04, 1.1, 'sawtooth', 4))
+      if (name === 'hmm') { voice(180, 230, 0, 0.35, 'triangle'); voice(230, 170, 0.35, 0.5, 'triangle') }
+      if (name === 'yeay') {
+        [[330, 520], [392, 620], [440, 700]].forEach(([from, to], n) => voice(from!, to!, n * 0.03, 0.6, 'sawtooth', 8))
+        ;[523, 659, 784].forEach((pitch, n) => voice(pitch, pitch, 0.6 + n * 0.1, 0.25, 'sine'))
+      }
+    } catch { /* no sound is fine */ }
+  }
+  return { play, react }
 }
 
 // Background music: one looping track per area; which file each area plays is in utils/music.ts.
