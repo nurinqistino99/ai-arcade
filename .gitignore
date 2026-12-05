@@ -30,3 +30,7 @@ tools/
 # The player build (player/build.py) and its installers
 /dist/
 /web/dist
+
+# Wireshark captures hold passwords and cookies: never commit them
+*.pcap
+*.pcapng
