@@ -1,3 +1,4 @@
+import { MUSIC_FILE, type Track } from '~/utils/music'
 import { cleanAvatar, type Avatar } from '~/utils/avatar'
 import { cleanPrefs, type Prefs } from '~/utils/prefs'
 
@@ -73,11 +74,12 @@ export function useSound() {
   return { play }
 }
 
-// Background music: one looping track per area, from web/public/audio/<track>.mp3 (docs/UI_BRIEF.md 4.1).
+// Background music: one looping track per area; which file each area plays is in utils/music.ts.
 // Off until the player turns it on; pauses when the tab is hidden; a missing file is simply silent.
-export type Track = 'lobby' | 'mansion' | 'kitchen' | 'quiz'
+// Moving to an area that plays the same file keeps the song going instead of starting it again.
+export type { Track } from '~/utils/music'
 let player: HTMLAudioElement | null = null
-let playing: Track | null = null
+let playing: string | null = null // the file that is playing now
 
 export function useMusic() {
   const { prefs } = usePrefs()
@@ -88,12 +90,13 @@ export function useMusic() {
       playing = null
       return
     }
-    if (playing === track && player && !player.paused) return
+    const file = MUSIC_FILE[track]
+    if (playing === file && player && !player.paused) return
     player?.pause() // never two tracks at once
-    player = new Audio(`/audio/${track}.mp3`)
+    player = new Audio(`/audio/${file}`)
     player.loop = true
     player.volume = prefs.value.volume
-    playing = track
+    playing = file
     player.play().catch(() => { playing = null }) // blocked or missing: stay quiet
   }
   function setVolume(volume: number) {

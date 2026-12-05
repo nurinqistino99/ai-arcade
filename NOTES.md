@@ -267,7 +267,7 @@ I improved the website with:
 - Leaderboard pages.
 - Privacy and Terms pages.
 
-Sound effects use Web Audio. Sound and music are off by default. The lobby plays one music track (Glass Shop by Calima, from freetouse.com, credited in the README); the game rooms stay silent.
+Sound effects use Web Audio. Sound and music are off by default. Every area plays one music track (Glass Shop by Calima, from freetouse.com, credited in the README); `web/app/utils/music.ts` says which file each area plays, and the song keeps going when I move between pages.
 
 ### Second Design Improvement
 I improved Arcadia into a walkable CSS 3D plaza with a skyline, particles and three portals. Players can move using arrow keys, A/D keys or clicks. Pressing Enter near a portal opens the game.
@@ -278,11 +278,17 @@ I also improved the landing page, avatar studio and all three game interfaces. R
 The following features were not completed due to time:
 - A real 3D engine using TresJS. A CSS-based plaza was used instead.
 - English and Bahasa Melayu translations.
-- Music for the three game rooms (only the lobby has music).
+- A different song for each game room (all areas share one song for now).
 
 The model-agnostic feature was already implemented in the backend.
 
 **Final Testing:** On 5 December 2026, 77 website tests passed. Gateway had 186 tests and Mystery had 71 tests. I also checked the website at 1280 px and 360 px widths and played through every screen using the practice model.
+
+### Quiz Showdown animations
+- The emoji faces are now moving characters drawn in SVG (`ContestantFigure.vue`): Zippy Lee bounces, Professor Aminah Hart nods and her tassel swings, Captain Pun wobbles with a spinning bow tie; I am shown with my own avatar.
+- After each round every character cheers if its pick was right and droops if it was wrong, and a big "Correct!" (with flying stars) or "Not this time" pops up for my own pick.
+- The end screen is a real podium (2nd, 1st, 3rd) that rises step by step; players with the same score share a step. `web/app/utils/quiz.ts` decides only where people stand; the scores and winners still come from the server.
+- Tests: `web/tests/quiz.test.ts` (places with ties, podium order, moods, every music file exists).
 
 ---
 
