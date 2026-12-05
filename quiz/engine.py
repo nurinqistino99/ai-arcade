@@ -4,6 +4,7 @@ import uuid
 
 import guard
 import logs
+import tracing
 import rules
 import team
 
@@ -67,12 +68,13 @@ class Game:
                 return self.view()
             team.start_meter()
             try:
-                question = rules.shuffled(self.write_question())
-                public = {"question": question.question, "options": list(question.options)}
-                try:
-                    self.panel = team.ask_panel(public)
-                except team.BadAnswer:
-                    raise ModelDown("The quiz panel is not answering right now. Please try again.")
+                with tracing.trace("quiz.round", session_id=self.id):  # the writer and the panel in one trace
+                    question = rules.shuffled(self.write_question())
+                    public = {"question": question.question, "options": list(question.options)}
+                    try:
+                        self.panel = team.ask_panel(public)
+                    except team.BadAnswer:
+                        raise ModelDown("The quiz panel is not answering right now. Please try again.")
             finally:
                 self.tokens += team.spent_tokens()  # tokens count even when the round could not start
             self.key = question.correct

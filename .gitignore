@@ -25,3 +25,4 @@ reports/*
 !reports/summary.json
 mystery/saves/
 tools/
+/logs/

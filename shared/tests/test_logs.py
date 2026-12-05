@@ -163,3 +163,13 @@ def test_with_a_log_folder_lines_also_go_to_a_file_that_rotates_every_night(tmp_
     assert handler.when == "MIDNIGHT" and handler.backupCount == 7
     handler.flush()
     assert "dish_served" in (tmp_path / "kitchen.log").read_text(encoding="utf-8")
+
+
+def test_a_relative_log_folder_is_inside_the_repository_so_all_services_share_it(tmp_path, monkeypatch):
+    monkeypatch.setattr(logs, "ROOT", tmp_path)
+    monkeypatch.setenv("LOG_DIR", "logs")
+    logs.reset_handlers()
+    logs.log_event("INFO", "dish_served", None)
+    for handler in logs.LOGGER.handlers:
+        handler.flush()
+    assert (tmp_path / "logs" / "kitchen.log").exists()

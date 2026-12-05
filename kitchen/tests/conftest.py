@@ -1,6 +1,7 @@
 import os
 
 os.environ["LLM_PROVIDER"] = "fake"
+os.environ["PHOENIX_COLLECTOR_ENDPOINT"] = ""  # tests never send traces, whatever .env says
 os.environ.pop("LLM_API_KEY", None)
 os.environ["INTERNAL_SECRET"] = "test-internal-secret-" + "k" * 20
 os.environ["CREWAI_DISABLE_TELEMETRY"] = "true"
@@ -50,7 +51,7 @@ def kitchen(monkeypatch):
     return fake
 
 
-REAL_CREW_TESTS = {"test_crew_e2e", "test_harness", "test_logs"}  # these run the real CrewAI agents on the practice model
+REAL_CREW_TESTS = {"test_crew_e2e", "test_harness", "test_logs", "test_tracing"}  # these run the real CrewAI agents on the practice model
 
 
 @pytest.fixture(autouse=True)

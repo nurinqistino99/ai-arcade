@@ -16,4 +16,4 @@ if (-not $env:JWT_SECRET) {
 docker compose up -d --wait postgres redis mailpit
 
 Set-Location (Join-Path $root "gateway")
-& .\.venv\Scripts\python.exe -m uvicorn main:app --host 127.0.0.1 --port 8300
+& .\.venv\Scripts\python.exe -m uvicorn main:app --host 127.0.0.1 --port 8300 --no-access-log

@@ -18,6 +18,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
+ROOT = Path(__file__).resolve().parent.parent  # the repository
 SERVICE_NAME = os.environ.get("SERVICE_NAME", "arcade")  # each service sets its own name, see service_name()
 # A field whose name holds one of these words is never written: its value becomes "[hidden]".
 # Matched as whole words, so "access_token" is hidden but "input_tokens" (a count) is kept.
@@ -113,7 +114,8 @@ def reset_handlers():
     LOGGER.addHandler(StandardOutput())
     folder = os.environ.get("LOG_DIR", "").strip()
     if folder:
-        Path(folder).mkdir(parents=True, exist_ok=True)
+        folder = ROOT / folder  # a relative folder is inside the repository, so all four services share it
+        folder.mkdir(parents=True, exist_ok=True)
         keep = int(os.environ.get("LOG_KEEP_DAYS", "").strip() or 7)
         LOGGER.addHandler(logging.handlers.TimedRotatingFileHandler(
             Path(folder) / f"{SERVICE_NAME}.log", when="midnight", backupCount=keep, encoding="utf-8", utc=True))

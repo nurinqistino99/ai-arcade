@@ -11,6 +11,7 @@ os.environ.setdefault("CREWAI_TRACING_ENABLED", "false")
 from crewai import Agent, Crew, Process, Task
 
 import guard
+import tracing
 from arcade import crewai_llm, model_label
 from models import Nutrition, PantryReport, Recipe, Verdict
 from recorder import record
@@ -98,8 +99,10 @@ def run(tasks, shapes, tries=2, step="crew", model_role=None):
         budget.model_steps += 1
         started = time.time()
         try:
-            result = Crew(agents=[t.agent for t in tasks], tasks=tasks, process=Process.sequential,
-                          verbose=False).kickoff()
+            order = order_of(budget)  # one span per crew step; the order's request ID groups them in Phoenix
+            with tracing.trace(f"kitchen.{step}", session_id=order["request_id"], **order):
+                result = Crew(agents=[t.agent for t in tasks], tasks=tasks, process=Process.sequential,
+                              verbose=False).kickoff()
             answers = [answer_of(t, shape) for t, shape in zip(tasks, shapes)]
         except ValueError as error:
             problem = error

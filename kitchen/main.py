@@ -6,10 +6,12 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 import jobs
 import logs
+import tracing
 import rules
 from arcade import from_gateway
 
 app = FastAPI(title="Fridge Wars")
+tracing.enable('kitchen')  # full prompts to Phoenix, only if PHOENIX_COLLECTOR_ENDPOINT is set
 logs.watch(app, "kitchen", from_gateway=True)  # one JSON line per request, with the request ID the gateway sent
 CODES = {400: "bad_request", 403: "forbidden", 404: "not_found", 409: "conflict", 422: "bad_request"}
 

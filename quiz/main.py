@@ -6,10 +6,12 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 import engine
 import logs
+import tracing
 import rules
 from arcade import from_gateway
 
 app = FastAPI(title="Quiz Showdown")
+tracing.enable('quiz')  # full prompts to Phoenix, only if PHOENIX_COLLECTOR_ENDPOINT is set
 logs.watch(app, "quiz", from_gateway=True)  # one JSON line per request, with the request ID the gateway sent
 CODES = {400: "bad_request", 403: "forbidden", 404: "not_found", 422: "bad_request", 503: "model_unavailable"}
 
