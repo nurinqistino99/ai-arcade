@@ -23,3 +23,9 @@ export function attemptText(progress: string[]) {
   }
   return ''
 }
+
+/** The latest thing one station reported ("Chef: cooking attempt 2 of 3." gives "cooking attempt 2 of 3."). */
+export function lastLineFor(progress: string[], station: Station) {
+  const line = [...progress].reverse().find(item => stationOf(item) === station)
+  return line ? line.slice(line.indexOf(':') + 1).trim() : ''
+}

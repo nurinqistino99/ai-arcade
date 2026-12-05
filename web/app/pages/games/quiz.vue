@@ -27,6 +27,9 @@ const MEDALS = ['🥇', '🥈', '🥉', '🎗️']
 // A face for each contestant, by the ID the server uses (rookie, professor, joker); you are 🙋.
 const CAST: Record<string, string> = { rookie: '🧑‍🎓', professor: '👩‍🏫', joker: '🤡' }
 const face = (id: string) => CAST[id] ?? '🙋'
+const PERSONALITY: Record<string, string> = {
+  rookie: 'Eager and quick, sometimes too quick.', professor: 'Careful and clever, loves a fact.', joker: 'Here for the puns, not always the points.',
+}
 
 function pick(index: number) {
   play('click')
@@ -61,7 +64,7 @@ function pick(index: number) {
     <form v-if="!game" class="glass p-5 flex flex-col gap-4" @submit.prevent="start(topic)">
       <div class="grid grid-cols-3 gap-3 text-center" aria-hidden="true">
         <div v-for="(icon, role) in CAST" :key="role" class="card">
-          <p class="text-5xl float">{{ icon }}</p><p class="font-bold capitalize">The {{ role }}</p>
+          <p class="text-5xl float">{{ icon }}</p><p class="font-bold capitalize">The {{ role }}</p><p class="hint text-sm">{{ PERSONALITY[role] }}</p>
         </div>
       </div>
       <fieldset>

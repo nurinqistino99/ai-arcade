@@ -10,6 +10,17 @@ const most = ref(0)
 watch(() => game.value?.questions_left, (left) => { most.value = Math.max(most.value, left ?? 0) }, { immediate: true })
 const roomName = (id?: string) => story.value?.rooms.find(room => room.id === id)?.name ?? ''
 const suspectName = (id: string) => story.value?.suspects.find(suspect => suspect.id === id)?.name ?? id
+// Each room's own look, by its name in the case (decoration only).
+const ROOM_LOOK: Record<string, { icon: string; colour: string }> = {
+  Library: { icon: '📚', colour: '#7c3aed' }, Kitchen: { icon: '🍽️', colour: '#c2410c' },
+  Conservatory: { icon: '🌿', colour: '#15803d' }, 'Dining Room': { icon: '🕯️', colour: '#a16207' },
+}
+const look = (name: string) => ROOM_LOOK[name] ?? { icon: '🚪', colour: '#334155' }
+// Counts and marks from what the server sent: clues found per room, the last room searched, who has answered.
+const cluesIn = (roomId: string) => game.value?.clues.filter(clue => clue.room === roomId).length ?? 0
+const lastRoom = computed(() => game.value?.searched.at(-1))
+const questioned = (name: string) => !!game.value?.history.some(line => line.who === name)
+
 function chooseSuspect(id: string) {
   turn.suspect = id
   document.getElementById('question')?.focus()
@@ -89,7 +100,11 @@ async function sendFiles() {
               </span>
               <span class="text-sm">“{{ suspect.alibi }}”</span>
               <span v-if="suspect.voice" class="hint italic">Speaks: {{ suspect.voice }}</span>
-              <span v-if="turn.suspect === suspect.id" class="text-accent font-bold text-sm">✔ Questioning</span>
+              <span class="flex flex-wrap gap-2 text-sm mt-1">
+                <span v-if="questioned(suspect.name)" class="badge text-cyan">💬 Questioned</span>
+                <span v-if="turn.suspect === suspect.id" class="badge text-accent">✔ Selected · ask below</span>
+                <span v-else-if="playing && !game.pending" class="underline">Interrogate</span>
+              </span>
             </button>
           </li>
         </ul>
@@ -125,12 +140,16 @@ async function sendFiles() {
       <div class="glass p-5">
         <h2 class="font-display text-2xl font-bold mb-3">🗺️ Mansion map</h2>
         <div class="grid gap-3 grid-cols-2 sm:grid-cols-3">
-          <button v-for="room in story?.rooms" :key="room.id" class="card card-pick text-left min-h-24 relative overflow-hidden"
+          <button v-for="room in story?.rooms" :key="room.id" class="card card-pick text-left min-h-28 relative overflow-hidden"
+                  :style="{ backgroundImage: `linear-gradient(135deg, ${look(room.name).colour}66, transparent 70%)` }"
+                  :aria-selected="lastRoom === room.id"
                   :disabled="busy || !playing || !!game.pending || game.searched.includes(room.id)"
                   @click="act('search', { room: room.id })">
-            <span v-if="!game.searched.includes(room.id)" aria-hidden="true" class="absolute inset-0 bg-gradient-to-br from-white/20 to-transparent backdrop-blur-[2px]" />
-            <strong class="relative">{{ room.name }}</strong><br>
-            <span class="relative text-sm">{{ game.searched.includes(room.id) ? '✔ Searched' : '☁️ In fog: click to search' }}</span>
+            <span v-if="!game.searched.includes(room.id)" aria-hidden="true" class="absolute inset-0 bg-gradient-to-br from-white/25 to-transparent backdrop-blur-[3px]" />
+            <span aria-hidden="true" class="relative text-3xl">{{ look(room.name).icon }}</span>
+            <strong class="relative block text-lg">{{ room.name }}</strong>
+            <span class="relative text-sm block">{{ game.searched.includes(room.id) ? `✔ Searched · ${cluesIn(room.id)} clue${cluesIn(room.id) === 1 ? '' : 's'} found` : '☁️ In fog: click to search' }}</span>
+            <span v-if="lastRoom === room.id" class="relative text-sm text-accent font-bold">📍 You are here</span>
           </button>
         </div>
       </div>
