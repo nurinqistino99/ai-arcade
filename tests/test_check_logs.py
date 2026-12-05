@@ -38,3 +38,11 @@ def test_the_command_prints_found_or_not_found_but_never_the_secret(tmp_path):
     assert "Hunter2-Password" not in done.stdout
     assert "the test password: not found" in done.stdout and "quiz" in done.stdout
     assert done.returncode == 0
+
+
+def test_recent_lists_the_last_clicks_at_the_gateway_with_their_request_ids(tmp_path):
+    (tmp_path / "gateway.log").write_text("".join(json.dumps(
+        {"service": "gateway", "event": "request", "request_id": f"req_00000000000{n}", "path": f"/p{n}",
+         "status": 200, "time": f"t{n}"}) + "\n" for n in range(5)), encoding="utf-8")
+    recent = check_logs.recent(tmp_path, 3)
+    assert [line["request_id"] for line in recent] == ["req_000000000002", "req_000000000003", "req_000000000004"]

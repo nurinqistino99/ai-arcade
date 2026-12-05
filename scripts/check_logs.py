@@ -1,5 +1,6 @@
 """Follow one click through the log files, and check that no secret is in them (Stage 11, Done when).
 
+    gateway\\.venv\\Scripts\\python.exe scripts\\check_logs.py --recent      (my last clicks and their request IDs)
     gateway\\.venv\\Scripts\\python.exe scripts\\check_logs.py --request req_... --password "the test password"
 
 It prints every line of that request ID from every service, then says "found" or "not found" for each secret:
@@ -33,6 +34,16 @@ def follow(folder, request_id):
     return found
 
 
+def recent(folder, count=10):
+    """The last clicks the gateway answered, so I can pick a request ID to follow."""
+    path = Path(folder) / "gateway.log"
+    if not path.exists():
+        return []
+    clicks = [json.loads(text) for text in path.read_text(encoding="utf-8", errors="replace").splitlines()
+              if text.startswith("{")]
+    return [line for line in clicks if line.get("event", "").startswith("request")][-count:]
+
+
 def scan(folder, secrets):
     """For each named secret: is it anywhere in the log files? (True = found.) Empty secrets are skipped."""
     everything = "\n".join(lines(folder))
@@ -44,7 +55,12 @@ def main():
     parser.add_argument("--folder", default=str(ROOT / "logs"))
     parser.add_argument("--request", help="a request ID, from the X-Request-ID header or a log line")
     parser.add_argument("--password", help="the test password you signed in with")
+    parser.add_argument("--recent", action="store_true", help="list the last clicks at the gateway")
     args = parser.parse_args()
+    if args.recent:
+        for line in recent(args.folder):
+            print(f"  {line.get('time', '')}  {line.get('request_id')}  {line.get('method', '')} "
+                  f"{line.get('path', '')} -> {line.get('status')}")
     if args.request:
         found = follow(args.folder, args.request)
         print(f"{len(found)} lines for {args.request}:")
