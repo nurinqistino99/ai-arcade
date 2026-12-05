@@ -1,7 +1,7 @@
 import re
 import threading
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 
 from sqlalchemy import DateTime, ForeignKey, Index, String, case, func, select
 from sqlalchemy.exc import IntegrityError
@@ -119,6 +119,69 @@ def my_results(db, user_id):
         mine[game] = {"finished": finished, "wins": won if game in WINS else None, "points": points,
                       "effort": effort}
     return mine
+
+
+RECENT_SIZE = 10
+
+
+def recent(db, user_id):
+    """One player's last finished games, newest first, for the profile page (no game_ref: it is internal)."""
+    query = (select(Result.game, Result.outcome, Result.points, Result.effort, Result.created_at)
+             .where(Result.user_id == user_id)
+             .order_by(Result.created_at.desc(), Result.id.desc())
+             .limit(RECENT_SIZE))
+    return [{"game": game, "outcome": outcome, "points": points, "effort": effort,
+             "finished_at": in_utc(finished_at).isoformat()} for game, outcome, points, effort, finished_at in db.execute(query)]
+
+
+def in_utc(moment):
+    """Times are saved in UTC (db.now). SQLite gives them back without the zone, so it is added again here;
+    otherwise a browser in Malaysia would read the time 8 hours wrong."""
+    return moment.replace(tzinfo=timezone.utc) if moment.tzinfo is None else moment.astimezone(timezone.utc)
+
+
+# Achievements: code, not the model, decides them, only from finished games in the results table.
+# Each one counts the games that pass its test; it is earned when the count reaches its goal.
+# Points and effort mean: mystery 1 if solved / questions used; kitchen critic score / redos; quiz points / 1.
+ACHIEVEMENTS = [
+    {"id": "first_game", "icon": "🎮", "title": "First steps", "text": "Finish any game.", "goal": 1,
+     "test": lambda r: True},
+    {"id": "case_closed", "icon": "🔍", "title": "Case closed", "text": "Solve a Midnight Mansion case.", "goal": 1,
+     "test": lambda r: r.game == "mystery" and r.outcome == "won"},
+    {"id": "sharp_detective", "icon": "🕵️", "title": "Sharp detective", "text": "Solve a case with 5 questions or fewer.",
+     "goal": 1, "test": lambda r: r.game == "mystery" and r.outcome == "won" and r.effort <= 5},
+    {"id": "master_detective", "icon": "🎩", "title": "Master detective", "text": "Solve 5 cases.", "goal": 5,
+     "test": lambda r: r.game == "mystery" and r.outcome == "won"},
+    {"id": "first_dish", "icon": "🍳", "title": "First dish", "text": "Get a dish served in Fridge Wars.", "goal": 1,
+     "test": lambda r: r.game == "kitchen" and r.outcome == "served"},
+    {"id": "first_try", "icon": "🎯", "title": "First try!", "text": "Get a dish served with no redos.", "goal": 1,
+     "test": lambda r: r.game == "kitchen" and r.outcome == "served" and r.effort == 0},
+    {"id": "top_chef", "icon": "👨‍🍳", "title": "Top chef", "text": "Get a dish served with a score of 9 or 10.", "goal": 1,
+     "test": lambda r: r.game == "kitchen" and r.outcome == "served" and r.points >= 9},
+    {"id": "quiz_fan", "icon": "🎤", "title": "Quiz fan", "text": "Finish a Quiz Showdown.", "goal": 1,
+     "test": lambda r: r.game == "quiz"},
+    {"id": "quiz_whiz", "icon": "🧠", "title": "Quiz whiz", "text": "Score 40 points or more in one quiz.", "goal": 1,
+     "test": lambda r: r.game == "quiz" and r.points >= 40},
+    {"id": "perfect_quiz", "icon": "💯", "title": "Perfect score", "text": "Score all 50 points in one quiz.", "goal": 1,
+     "test": lambda r: r.game == "quiz" and r.points >= MAX_POINTS["quiz"]},
+    {"id": "all_rounder", "icon": "🌟", "title": "All-rounder", "text": "Finish all three games at least once.", "goal": 3,
+     "test": None},  # counted as the number of different games finished
+    {"id": "regular", "icon": "🏅", "title": "Arcade regular", "text": "Finish 10 games.", "goal": 10,
+     "test": lambda r: True},
+]
+
+
+def achievements(db, user_id):
+    """Every achievement with the player's progress towards it, in a fixed order."""
+    rows = db.execute(select(Result.game, Result.outcome, Result.points, Result.effort)
+                      .where(Result.user_id == user_id)).all()
+    shown_badges = []
+    for badge in ACHIEVEMENTS:
+        count = len({row.game for row in rows}) if badge["test"] is None else sum(1 for row in rows if badge["test"](row))
+        shown_badges.append({"id": badge["id"], "icon": badge["icon"], "title": badge["title"], "text": badge["text"],
+                             "goal": badge["goal"], "progress": min(count, badge["goal"]),
+                             "earned": count >= badge["goal"]})
+    return shown_badges
 
 
 def shown(row):

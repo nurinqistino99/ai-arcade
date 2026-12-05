@@ -190,6 +190,18 @@ def my_results(response: Response, user=Depends(current_player), session: Sessio
     return results.my_results(session, user.id)
 
 
+@app.get("/me/recent")
+def my_recent(response: Response, user=Depends(current_player), session: Session = Depends(db.get_db)):
+    response.headers["Cache-Control"] = "no-store"
+    return results.recent(session, user.id)
+
+
+@app.get("/me/achievements")
+def my_achievements(response: Response, user=Depends(current_player), session: Session = Depends(db.get_db)):
+    response.headers["Cache-Control"] = "no-store"
+    return results.achievements(session, user.id)
+
+
 @app.post("/account/password")
 def change_password(body: NewPassword, response: Response, user=Depends(current_player),
                     session: Session = Depends(db.get_db)):

@@ -107,6 +107,8 @@ at http://127.0.0.1:8300/docs while the gateway runs.
 | `POST /auth/reset` | no | New password with the token from the link |
 | `GET /me` | yes | Username and Game ID |
 | `GET /me/results` | yes | Your own finished games, wins, points and effort per game (profile page) |
+| `GET /me/recent` | yes | Your last 10 finished games, newest first (profile page) |
+| `GET /me/achievements` | yes | Every achievement with your progress; code decides them from finished games (profile page) |
 | `POST /account/password`, `/account/username`, `/account/delete` | yes | Change the password or username, or delete the account (needs the current password) |
 | `GET /leaderboard/{game}` | yes | One board: username, Game ID and score, never an email |
 | `GET, POST /games/{game}/...` | yes | Passed on to the game, only for the paths below |

@@ -217,3 +217,74 @@ def test_my_results_need_sign_in_and_are_never_cached(client):
     assert client.get("/me/results").status_code == 401
     sign_up(client, "amir")
     assert client.get("/me/results").headers["cache-control"] == "no-store"
+
+
+# --- Recent games and achievements (GET /me/recent, GET /me/achievements): worked out by code from finished games ---
+
+def test_recent_games_are_mine_newest_first(client):
+    sign_up(client, "bella")
+    finish(client, "quiz", "b1", "finished", 20, 1)
+    sign_up(client, "amir")
+    finish(client, "mystery", "a1", "won", 1, 6)
+    finish(client, "kitchen", "k1", "served", 9, 0)
+    recent = client.get("/me/recent").json()
+    assert [(row["game"], row["outcome"], row["points"], row["effort"]) for row in recent] == [
+        ("kitchen", "served", 9, 0), ("mystery", "won", 1, 6)]
+    assert all(set(row) == {"game", "outcome", "points", "effort", "finished_at"} for row in recent)
+
+
+def test_recent_games_show_at_most_the_last_ten(client):
+    sign_up(client, "amir")
+    for n in range(results.RECENT_SIZE + 3):
+        finish(client, "quiz", f"q{n}", "finished", n, 1)
+    recent = client.get("/me/recent").json()
+    assert len(recent) == results.RECENT_SIZE
+    assert recent[0]["points"] == results.RECENT_SIZE + 2  # the newest one
+
+
+def earned(client):
+    return {badge["id"] for badge in client.get("/me/achievements").json() if badge["earned"]}
+
+
+def test_a_new_player_has_every_achievement_still_to_earn(client):
+    sign_up(client, "chong")
+    badges = client.get("/me/achievements").json()
+    assert [badge["id"] for badge in badges] == [badge["id"] for badge in results.ACHIEVEMENTS]
+    assert not any(badge["earned"] for badge in badges)
+    assert all(badge["progress"] == 0 and badge["goal"] >= 1 for badge in badges)
+
+
+def test_achievements_follow_the_finished_games(client):
+    sign_up(client, "amir")
+    finish(client, "mystery", "m1", "lost", 0, 12)
+    assert earned(client) == {"first_game"}
+    finish(client, "mystery", "m2", "won", 1, 4)
+    assert {"case_closed", "sharp_detective"} <= earned(client)
+    finish(client, "kitchen", "k1", "served", 9, 0)
+    assert {"first_dish", "top_chef", "first_try"} <= earned(client)
+    finish(client, "quiz", "q1", "finished", 50, 1)
+    assert {"quiz_fan", "quiz_whiz", "perfect_quiz", "all_rounder"} <= earned(client)
+    assert "master_detective" not in earned(client)
+
+
+def test_a_refused_dish_or_a_lost_case_earns_no_cooking_or_detective_badge(client):
+    sign_up(client, "amir")
+    finish(client, "kitchen", "k1", "refused", 0, 2)
+    finish(client, "mystery", "m1", "lost", 0, 3)
+    assert earned(client) == {"first_game"}
+    progress = {badge["id"]: badge["progress"] for badge in client.get("/me/achievements").json()}
+    assert progress["regular"] == 2 and progress["master_detective"] == 0
+
+
+def test_recent_and_achievements_need_sign_in_and_are_never_cached(client):
+    assert client.get("/me/recent").status_code == 401
+    assert client.get("/me/achievements").status_code == 401
+    sign_up(client, "amir")
+    assert client.get("/me/recent").headers["cache-control"] == "no-store"
+    assert client.get("/me/achievements").headers["cache-control"] == "no-store"
+
+
+def test_recent_games_say_their_time_in_utc_so_every_browser_reads_it_right(client):
+    sign_up(client, "amir")
+    finish(client, "quiz", "q1", "finished", 10, 1)
+    assert client.get("/me/recent").json()[0]["finished_at"].endswith("+00:00")

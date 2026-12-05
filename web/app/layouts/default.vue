@@ -95,23 +95,38 @@ function toggleMusic() {
     <main id="main" class="flex-1 w-full max-w-6xl mx-auto px-3 pt-4 pb-10">
       <slot />
     </main>
-    <footer class="glass m-3 p-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4 text-sm">
-      <div>
-        <p class="font-display text-lg font-extrabold"><span class="text-cyan">AI</span> <span class="text-magenta">ARCADE</span></p>
-        <p class="hint">Enter the World of Intelligence. A student project: three games played with AI characters.</p>
+    <footer class="site-footer glass mx-3 mb-3 mt-6 px-6 pt-6 pb-4">
+      <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
+        <div>
+          <p class="font-display text-2xl font-extrabold glow-title"><span class="text-cyan">AI</span> <span class="text-magenta">ARCADE</span></p>
+          <p class="hint mt-1 max-w-xs">Enter the World of Intelligence: three games played against AI characters.</p>
+        </div>
+        <nav aria-label="Games">
+          <p class="footer-title">Games</p>
+          <ul><li v-for="game in GAMES" :key="game.id"><NuxtLink :to="`/games/${game.id}`" class="footer-link"><span aria-hidden="true">{{ game.icon }}</span> {{ game.title }}</NuxtLink></li></ul>
+        </nav>
+        <nav aria-label="Explore">
+          <p class="footer-title">Explore</p>
+          <ul>
+            <li><NuxtLink to="/" class="footer-link">Arcadia</NuxtLink></li>
+            <li><NuxtLink to="/leaderboards" class="footer-link">Leaderboards</NuxtLink></li>
+            <li><NuxtLink to="/profile" class="footer-link">Profile</NuxtLink></li>
+          </ul>
+        </nav>
+        <nav aria-label="About">
+          <p class="footer-title">About</p>
+          <ul>
+            <li><NuxtLink to="/privacy" class="footer-link">Privacy</NuxtLink></li>
+            <li><NuxtLink to="/terms" class="footer-link">Terms</NuxtLink></li>
+            <li><NuxtLink to="/settings" class="footer-link">Settings</NuxtLink></li>
+          </ul>
+        </nav>
       </div>
-      <div>
-        <p class="font-bold mb-1">The games</p>
-        <ul><li v-for="game in GAMES" :key="game.id">{{ game.icon }} {{ game.title }}</li></ul>
-      </div>
-      <div>
-        <p class="font-bold mb-1">Made with</p>
-        <p class="hint">Nuxt, FastAPI, LangChain + LangGraph, CrewAI, Google ADK. Fonts: Baloo 2 and Inter (OFL).</p>
-      </div>
-      <div class="flex flex-col items-start">
-        <p class="font-bold mb-1">About</p>
-        <NuxtLink to="/privacy" class="underline min-h-11 leading-[44px]">Privacy</NuxtLink>
-        <NuxtLink to="/terms" class="underline min-h-11 leading-[44px]">Terms</NuxtLink>
+      <div class="mt-5 pt-4 border-t border-white/10 flex flex-col sm:flex-row gap-3 sm:items-center sm:justify-between text-sm">
+        <p class="hint">© 2026 AI Arcade · A student project</p>
+        <p class="flex flex-wrap gap-1.5" aria-label="Made with">
+          <span v-for="tool in ['Nuxt', 'FastAPI', 'LangGraph', 'CrewAI', 'Google ADK']" :key="tool" class="tool">{{ tool }}</span>
+        </p>
       </div>
     </footer>
   </div>
@@ -133,5 +148,10 @@ function toggleMusic() {
     border-radius: 999px; transition: background-color 150ms;
   }
   .icon-btn:hover { background: rgb(255 255 255 / 0.07); }
+  /* Footer: small headings, links in a neat column (still 44px tall for fingers), tool names as small pills. */
+  .footer-title { font-weight: 700; font-size: 0.8rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--color-cyan); margin-bottom: 0.25rem; }
+  .footer-link { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 44px; color: rgb(255 255 255 / 0.8); transition: color 150ms; }
+  .footer-link:hover { color: white; text-decoration: underline; }
+  .tool { font-size: 0.75rem; padding: 0.15rem 0.6rem; border-radius: 999px; border: 1px solid rgb(255 255 255 / 0.15); color: rgb(255 255 255 / 0.75); }
 }
 </style>

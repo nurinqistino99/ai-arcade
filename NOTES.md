@@ -272,7 +272,7 @@ Sound effects use Web Audio. Sound and music are off by default. Every area play
 ### Second Design Improvement
 I improved Arcadia into a walkable CSS 3D plaza with a skyline, particles and three portals. Players can move using arrow keys, A/D keys or clicks. Pressing Enter near a portal opens the game.
 
-I also improved the landing page, avatar studio and all three game interfaces. Recent games and achievements are shown as "coming soon" panels because the backend does not support these features yet.
+I also improved the landing page, avatar studio and all three game interfaces. Recent games and achievements started as "coming soon" panels; they are now real (see below).
 
 ### Features Not Completed
 The following features were not completed due to time:
@@ -297,6 +297,13 @@ The model-agnostic feature was already implemented in the backend.
 - Midnight Mansion: each suspect is a cute moving character (`SuspectFigure.vue`) whose mouth moves while answering; the case notes are chat bubbles between me and the suspect, under a swinging lamp in an interrogation room (`speakerOf` in `utils/mystery.ts`).
 - The map is a floor plan seen from above (`MansionMap.vue`): four rooms around a hall with the staircase, a ticking clock and the entrance; each room moves (books, steam, rain on the glass, a swinging chandelier) and unsearched rooms are in drifting fog.
 - Tests: `web/tests/kitchen.test.ts` and `web/tests/mystery.test.ts`; 108 web tests pass. The games' rules are unchanged: the server still decides everything.
+
+### Recent games, achievements and a new footer
+- Two new gateway routes read the results table: `GET /me/recent` (my last 10 finished games, newest first, times in UTC) and `GET /me/achievements` (12 badges with progress).
+- The badges are decided by Python code from finished games only (`ACHIEVEMENTS` in `gateway/results.py`), never by the model: for example "Sharp detective" = a case solved with 5 questions or fewer, "Top chef" = a served dish scoring 9 or 10, "Perfect score" = 50 points in one quiz.
+- Found on the way: SQLite gives the saved time back without its time zone, so a game finished a minute ago showed "8 h ago" in Malaysia. `in_utc` adds the zone back (tested).
+- The profile shows recent games as a timeline and achievements as medals (earned ones shine, locked ones show a progress bar). The footer now has neat columns (Games, Explore, About) and a bottom bar.
+- Tests: gateway 193 passed (7 new in `tests/test_results.py`), web 120 passed (`web/tests/profile.test.ts`).
 
 ---
 

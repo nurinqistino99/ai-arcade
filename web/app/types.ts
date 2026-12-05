@@ -50,3 +50,8 @@ export interface QuizGame {
 // --- Leaderboards ---
 export type BoardRow = { rank: number; username: string; game_id: string } & Record<string, number | string>
 export interface Board { game: GameName; rule: string; top: BoardRow[]; you: BoardRow | null }
+
+// GET /me/recent: the player's last finished games, newest first.
+export interface RecentGame { game: GameName; outcome: string; points: number; effort: number; finished_at: string }
+// GET /me/achievements: every badge, with progress; the server's code decides which are earned.
+export interface Achievement { id: string; icon: string; title: string; text: string; goal: number; progress: number; earned: boolean }
